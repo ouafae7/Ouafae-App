@@ -1,0 +1,18 @@
+name: unzip-app
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o "ملفات التطبيق.zip"
+          cp -r wafaa-app-server/. .
+          rm -rf wafaa-app-server "ملفات التطبيق.zip"
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Unzip app files"
+          git push
