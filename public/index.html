@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2185b">
+<title>تواصل وفاء</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="voiceBanner" class="voice-banner hidden" role="alert">
+  <span id="voiceBannerText"></span>
+  <button id="voiceStopBtn" class="btn small danger">وقف</button>
+  <button id="voiceOpenBtn" class="btn small">فتح المحادثة</button>
+  <button id="voiceListenBtn" class="btn small primary hidden">اسمع دابا</button>
+</div>
+
+<div id="ringOverlay" class="ring-overlay hidden">
+  <div class="ring-card">
+    <div class="ring-icon">📞</div>
+    <h2 id="ringTitle"></h2>
+    <p id="ringSub"></p>
+    <div class="ring-actions">
+      <button id="ringAnswerBtn" class="btn big primary">جاوب</button>
+      <button id="ringDeclineBtn" class="btn big danger">رفض</button>
+      <button id="ringCancelBtn" class="btn big danger hidden">قطع</button>
+    </div>
+  </div>
+</div>
+
+<main id="app">
+  <header class="topbar">
+    <div class="logo">💗</div>
+    <div>
+      <h1>تواصل وفاء</h1>
+      <p class="subtitle">تطبيق المحادثة ديالك</p>
+    </div>
+    <span id="connDot" class="conn-dot" title="الاتصال"></span>
+  </header>
+
+  <section id="onboarding" class="card hidden">
+    <h2>مرحبا بيك 🌸</h2>
+    <p>كتب الاسم ديالك باش نبداو، وغادي يعطيك التطبيق كود خاص بيك تشاركو مع صحابك.</p>
+    <label class="field">الاسم ديالك
+      <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="name">
+    </label>
+    <button id="createProfileBtn" class="btn big primary full">بدا دابا</button>
+    <p class="note">⚠️ هاد التطبيق خاصو الإنترنت ولا الويفي باش يوصل للناس البعاد. عرض نجمة 6 ديال الواتساب بوحدو ما غاديش يخدمو.</p>
+  </section>
+
+  <div id="mainUi" class="hidden">
+    <section id="tab-home" class="tab">
+      <div id="requestsBox" class="card hidden">
+        <h2>طلبات الصداقة</h2>
+        <div id="requestsList"></div>
+      </div>
+      <div class="card">
+        <h2>الأصدقاء</h2>
+        <div id="friendsList"></div>
+        <p id="noFriends" class="note hidden">مازال ما عندك أصدقاء. روح لخانة «الكود» وشارك الكود ديالك، ولا دخل كود صاحبك.</p>
+      </div>
+      <div class="card talk-card">
+        <h2>اضغط وتكلم 🎙️</h2>
+        <p id="talkTargetLabel">ختار صديق من الفوق باش تصيفط ليه صوتك</p>
+        <button id="talkBtn" class="talk-btn" disabled>اضغط مطولاً باش تهضر</button>
+      </div>
+      <p class="note">⚠️ خاص الإنترنت ولا الويفي عندك وعند صاحبك، ويكون حالّ التطبيق باش يوصلو الرنين والصوت. نجمة 6 ديال الواتساب بوحدها ما كتخدمش هاد التطبيق.</p>
+    </section>
+
+    <section id="tab-chat" class="tab hidden">
+      <div class="card">
+        <h2>المحادثات</h2>
+        <div id="chatFriendsList"></div>
+      </div>
+      <div id="chatBox" class="card hidden">
+        <div class="chat-head">
+          <h2 id="chatTitle"></h2>
+          <button id="chatRingBtn" class="btn primary">📞 صوني</button>
+          <button id="chatBlockBtn" class="btn danger small">بلوكي</button>
+        </div>
+        <div id="messages" class="messages"></div>
+        <div class="composer">
+          <input id="msgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
+          <button id="sendMsgBtn" class="btn primary">صيفط</button>
+        </div>
+        <button id="chatTalkBtn" class="talk-btn small-talk">🎙️ اضغط مطولاً باش تهضر</button>
+      </div>
+    </section>
+
+    <section id="tab-code" class="tab hidden">
+      <div class="card center">
+        <h2>كيو آر ديالي</h2>
+        <img id="qrImg" alt="رمز QR ديالي" width="240" height="240">
+        <p class="my-code" id="myCode" dir="ltr"></p>
+        <p>شارك هاد الرمز ولا الكود مع صحابك باش يصيفطو ليك طلب صداقة.</p>
+        <button id="shareCodeBtn" class="btn primary full">بارطاجي الكود</button>
+      </div>
+      <div class="card">
+        <h2>زيد صديق بالكود</h2>
+        <label class="field">كود الصديق
+          <input id="friendCodeInput" type="text" dir="ltr" maxlength="14" placeholder="XXXXXXXXXX" autocapitalize="characters">
+        </label>
+        <button id="addFriendBtn" class="btn big primary full">صيفط طلب صداقة</button>
+        <button id="scanBtn" class="btn full">📷 سكاني كيو آر بالكاميرا</button>
+        <video id="scanVideo" class="hidden" playsinline></video>
+        <div id="outgoingBox"></div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab hidden">
+      <div class="card">
+        <h2>الإعدادات ⚙️</h2>
+        <label class="field">الاسم
+          <input id="setName" type="text" maxlength="40">
+        </label>
+        <button id="saveNameBtn" class="btn primary">حفظ الاسم</button>
+
+        <label class="field">حجم الخط
+          <select id="setFontSize">
+            <option value="normal">عادي</option>
+            <option value="big" selected>كبير</option>
+            <option value="huge">كبير بزاف</option>
+          </select>
+        </label>
+        <label class="switch-row">الخط العريض
+          <input type="checkbox" id="setBold" checked>
+        </label>
+        <label class="field">لون التطبيق
+          <select id="setTheme">
+            <option value="pink" selected>وردي فاتح وغامق</option>
+            <option value="purple">بنفسجي</option>
+            <option value="blue">أزرق</option>
+            <option value="green">أخضر</option>
+            <option value="dark">ليلي غامق</option>
+          </select>
+        </label>
+        <label class="field">نغمة الرنين
+          <select id="setRingtone">
+            <option value="classic" selected>كلاسيكية</option>
+            <option value="soft">هادئة</option>
+            <option value="alarm">منبه قوي</option>
+          </select>
+        </label>
+        <label class="switch-row">تشغيل الصوت تلقائياً
+          <input type="checkbox" id="setAutoplay" checked>
+        </label>
+        <label class="switch-row">الاهتزاز
+          <input type="checkbox" id="setVibration" checked>
+        </label>
+        <label class="switch-row">الإشعارات
+          <input type="checkbox" id="setNotifications">
+        </label>
+        <h3>الخصوصية</h3>
+        <label class="switch-row">نقبل طلبات صداقة جداد
+          <input type="checkbox" id="setAcceptRequests" checked>
+        </label>
+        <h3>المحظورون 🚫</h3>
+        <div id="blockedList"><p class="note">ما كاين حتى واحد محظور.</p></div>
+        <button id="resetSettingsBtn" class="btn danger full">رجوع الإعدادات كيف كانت</button>
+      </div>
+    </section>
+
+    <nav class="bottomnav">
+      <button data-tab="home" class="nav-btn active">🏠<span>الرئيسية</span></button>
+      <button data-tab="chat" class="nav-btn">💬<span>المحادثات</span></button>
+      <button data-tab="code" class="nav-btn">🔳<span>الكود</span></button>
+      <button data-tab="settings" class="nav-btn">⚙️<span>الإعدادات</span></button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "wafaa-app-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "تطبيق التواصل ديال وفاء — خادم واحد مشترك",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
