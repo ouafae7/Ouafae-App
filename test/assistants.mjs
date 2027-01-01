@@ -17,8 +17,8 @@ async function raw(path, headers = {}) {
   return { status: res.status, bytes: (await res.arrayBuffer()).byteLength };
 }
 
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
 check('profiles', !!wafaa.token && !!friend.token);
 
 // لائحة المساعدين: بلا Muse (هي بالكود السري بوحدها)
@@ -102,7 +102,7 @@ const friendHistory = await api('/api/assistants/teacher/messages', { token: fri
 check('friend still isolated after reply', friendHistory.data.messages.length === 1);
 
 // حد الإفراط: 10 رسائل بلا جواب ثم 429
-const spammer = (await api('/api/profile', { body: { name: 'مزعج' } })).data;
+const spammer = (await api('/api/profile', { body: { name: 'مزعج', password: 'test1234' } })).data;
 let last;
 for (let i = 0; i < 11; i++)
   last = await api('/api/assistants/chef/messages', { token: spammer.token, body: { text: 'رسالة ' + i } });

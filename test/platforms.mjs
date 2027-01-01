@@ -36,7 +36,7 @@ check('section video areas', ['youtube','tiktok','facebook','instagram'].every((
 check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('aria-label="فيديوهات فيسبوك'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v32 + platforms cached', sw.includes("wafaa-v32") && sw.includes('/platforms.js'));
+check('sw v33 + platforms cached', sw.includes("wafaa-v34") && sw.includes('/platforms.js'));
 check('per-page icon bars all platforms', ['whatsapp','facebook','tiktok','instagram','youtube','google'].every((k)=>html.includes(`data-icon-bar="${k}"`)));
 check('facebook all icons', ['🏠','🛍️','📄','📅','💾','🎥'].every((i)=>html.includes(i)) && html.includes('facebook.com/marketplace/') && html.includes('facebook.com/pages/'));
 check('tiktok all icons', ['🎵','❤️','🔴'].every((i)=>html.includes(i)) && html.includes('tiktok.com/live'));

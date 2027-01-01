@@ -10,8 +10,8 @@ async function api(path, { token, body, method } = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
-const me = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
+const me = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
 // صداقة
 await api('/api/friends/request', { token: me.token, body: { code: friend.user.code } });
 const st = await api('/api/state', { token: friend.token });
@@ -74,6 +74,6 @@ const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 check('link buttons all pages', ['facebook','tiktok','instagram','youtube'].every((k) => html.includes(`data-link-video="${k}"`)));
 check('link dialog + guest hide', html.includes('id="linkVideoBox"') && html.includes('data-guest-hide>🔗'));
 check('client embed allowlist', app.includes('EMBED_PREFIXES') && app.includes('youtube-nocookie.com/embed/'));
-check('sw v32', sw.includes('wafaa-v32'));
+check('sw v33', sw.includes('wafaa-v34'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

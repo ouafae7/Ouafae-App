@@ -532,3 +532,130 @@ body.fontcolor-white,body.fontcolor-silver{text-shadow:0 1px 2px rgba(0,0,0,.35)
 .typing-dots i:nth-child(2){animation-delay:.2s}
 .typing-dots i:nth-child(3){animation-delay:.4s}
 @keyframes typingBlink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+/* ===== v33: الواجهة الجديدة المعتمدة ✨ نظيفة، ذهبي، بلا صناديق خاوية ===== */
+:root{--gold:#d4a017;--gold-light:#ffd54f;--gold-soft:#fff3d6}
+body{background:linear-gradient(180deg,var(--bg),#fffdf7 55%,var(--bg)) fixed}
+body.page-theme-tiktok{background:#000}
+main{max-width:640px;padding:0 10px 14px}
+.topbar{position:sticky;top:0;z-index:45;margin:0 -10px 8px;border-radius:0 0 22px 22px;
+  padding:10px 14px;gap:8px;border-bottom:3px solid var(--gold);
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  box-shadow:0 4px 18px rgba(0,0,0,.18)}
+body.page-theme-instagram .topbar{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)}
+body.page-theme-google .topbar{background:#fff;color:#202124}
+body.page-theme-tiktok .topbar{background:#000;border-bottom:3px solid var(--gold)}
+.topbar h1{font-size:1.45rem;color:var(--gold-light);text-shadow:0 1px 3px rgba(0,0,0,.35);white-space:nowrap}
+body.page-theme-google .topbar h1{color:#b8860b;text-shadow:none}
+.logo{font-size:1.5rem}
+.topbar .btn.small,#notifBtn,#myProfileBtn,#updateBtn{width:46px;height:46px;border-radius:50%;flex:none;
+  border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.18);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:1.15rem}
+body.page-theme-google .topbar .btn.small{color:#174ea6;border-color:#d3e3fd;background:#f1f6ff}
+#voiceCmdBtn.top-mic{width:56px;height:56px;font-size:1.7rem;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#ef5350,#c62828 65%,#8e1414);
+  border:3px solid var(--gold-light);box-shadow:0 4px 16px rgba(198,40,40,.45)}
+#voiceCmdBtn.top-mic.listening{background:#ffcdd2}
+.conn-dot{width:12px;height:12px}
+/* الصفحات: أيقونات دائرية نظيفة + بادجات حمراء */
+.page-pager.card{background:transparent;box-shadow:none;padding:2px 0 4px;margin-bottom:6px}
+.page-tabs{gap:8px;padding:6px 2px;justify-content:space-between}
+.page-tabs button.icon-only{width:52px;height:52px;border-radius:50%;padding:0;flex:none;
+  background:var(--card);border:2px solid var(--primary-light);
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.08);font-size:1.4rem}
+.page-tabs button.active{background:var(--primary-light);border-color:var(--gold);
+  box-shadow:0 0 0 2px var(--gold-light),0 4px 12px rgba(0,0,0,.15);transform:scale(1.07)}
+.page-dots span{background:#d8cfc4}.page-dots span.active{background:var(--gold)}
+.tab-badge{background:#e53935;border:2px solid #fff;top:-6px;inset-inline-end:-6px}
+/* البطاقات: خفيفة بلا صناديق ثقيلة */
+.card{border-radius:24px;padding:14px 16px;margin-bottom:10px;
+  box-shadow:0 2px 12px rgba(0,0,0,.06);border:1px solid rgba(212,160,23,.16)}
+body.page-theme-tiktok .card{border-color:#2e2e2e;box-shadow:none}
+.icon-only-title{font-size:1.45rem;margin:.1rem 0 .45rem}
+/* لائحة المحادثات النظيفة */
+.chat-list-search{display:block;width:100%;font:inherit;font-weight:700;padding:12px 18px;margin:4px 0 8px;
+  border:none;border-radius:999px;background:var(--card);color:var(--ink);
+  box-shadow:0 2px 10px rgba(0,0,0,.08);outline:2px solid transparent}
+.chat-list-search:focus{outline-color:var(--gold-light)}
+.friend-row{padding:11px 4px;border-bottom:1px solid rgba(0,0,0,.06);gap:12px;flex-wrap:nowrap}
+.friend-row:last-child{border-bottom:none}
+.friend-info{min-width:0}
+.friend-info>div:first-child{font-weight:900;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presence-line{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar{width:58px;height:58px;font-size:1.5rem;color:#fff;font-weight:900;
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  box-shadow:0 0 0 2.5px var(--card),0 0 0 4.5px var(--gold-light)}
+.online-dot{width:15px;height:15px;background:#25d366;border:2.5px solid #fff}
+.friend-row .btn.icon-only{width:44px;height:44px;border-radius:50%;padding:0;flex:none;
+  display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;
+  border:2px solid var(--primary-light);background:var(--card)}
+.friend-row .ring-btn{background:var(--primary);color:#fff;border-color:var(--primary)}
+.friend-row.unread-marked{background:linear-gradient(90deg,var(--gold-soft),transparent);border-radius:16px;padding-inline:8px}
+/* الحالات دائرية بإطار أخضر/ذهبي */
+.status-strip{gap:14px;padding:8px 2px}
+.status-ring{width:68px;height:68px;background:conic-gradient(#25d366,var(--gold-light),#128c4a,#25d366)}
+.status-item{width:78px}
+/* أيقونات كل صفحة: دوائر مرتبة */
+.page-icon-bar{gap:8px}
+.page-icon-bar>*{min-height:54px;border-radius:18px;border:1.5px solid var(--primary-light);
+  box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.page-icon-bar>*:active{background:var(--primary);color:#fff;border-color:var(--gold)}
+/* المحادثة ملء الشاشة بفقاعات واضحة */
+.wa-head,body.chat-full #chatBox .chat-head{background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  border-bottom:3px solid var(--gold);color:#fff}
+body.page-theme-whatsapp .wa-head,body.page-theme-whatsapp.chat-full #chatBox .chat-head{
+  background:linear-gradient(135deg,#128c4a,#075e54)}
+.wa-avatar{box-shadow:0 0 0 2px var(--gold-light)}
+.wa-messages,.messages{background:
+  radial-gradient(circle at 12% 22%,rgba(212,160,23,.10) 0 52px,transparent 53px),
+  radial-gradient(circle at 88% 78%,rgba(212,160,23,.12) 0 64px,transparent 65px),#ece5dd}
+body.night .wa-messages,body.night .messages{background:#17110d}
+.wa-messages .bubble,.messages .bubble{border-radius:15px;border-start-start-radius:4px;
+  box-shadow:0 1px 3px rgba(0,0,0,.16);padding:9px 13px}
+.wa-messages .bubble.mine,.messages .bubble.mine{background:var(--mine-bg,#d9fdd3);
+  color:var(--mine-ink,#0b2e24);border-start-start-radius:15px;border-start-end-radius:4px}
+.wa-messages .bubble:not(.mine),.messages .bubble:not(.mine){background:var(--friend-bg,#ffffff);
+  color:var(--friend-ink,#222222)}
+.bubble .time{font-size:.72rem;text-align:left}
+.ticks-read{color:#34b7f1!important}
+.wa-composer,.composer{background:#ece5dd;padding:8px;gap:8px;align-items:center}
+body.night .wa-composer,body.night .composer{background:#17110d}
+.wa-composer input,.composer input{border:none;border-radius:999px;padding:14px 18px;background:#fff;color:#222;
+  box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.wa-round-btn{width:56px;height:56px;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#ef5350,#c62828 65%,#8e1414);
+  border:3px solid var(--gold-light);box-shadow:0 4px 14px rgba(198,40,40,.4)}
+.composer .btn{border-radius:50%;width:48px;height:48px;padding:0;flex:none;
+  display:inline-flex;align-items:center;justify-content:center}
+body.chat-full #chatTalkBtn{border-radius:999px;margin:0 10px 12px;width:calc(100% - 20px);
+  background:radial-gradient(circle at 35% 30%,#ef5350,#c62828 65%,#8e1414);
+  border:3px solid var(--gold-light)}
+.talk-btn{background:radial-gradient(circle at 35% 30%,#ef5350,#c62828 65%,#8e1414);
+  border:3px solid var(--gold-light)}
+/* فيسبوك: منشورات نظيفة + ريلز */
+.post{background:var(--card);border:1px solid rgba(212,160,23,.16);border-radius:20px;
+  padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.post-photo{border-radius:16px}
+.post .reel-actions{justify-content:space-around;border-top:1px solid rgba(0,0,0,.06);padding-top:8px}
+.post .reel-actions button{border:none;background:transparent;font-size:1.25rem;padding:6px 10px}
+.video-feed,.platform-video-area,#fbReels{border-radius:22px;height:calc(100dvh - 235px)}
+.reel-actions button,.reel-actions a.embed-source{width:54px;height:54px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;padding:0;font-size:1.3rem;
+  background:rgba(0,0,0,.42);border:2px solid rgba(255,255,255,.55);backdrop-filter:blur(3px)}
+.reel-actions button.liked{border-color:var(--gold-light);color:#ff8aab}
+.reel-info{padding:40px 16px 16px}
+/* أزرار ومداخل عامة */
+.btn{border-radius:999px}
+.btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-color:var(--primary-dark)}
+.btn.login-btn{background:linear-gradient(135deg,#e53935,#b71c1c);border:3px solid var(--gold-light);color:#fff;
+  box-shadow:0 6px 20px rgba(183,28,28,.35)}
+.field input,.field select,.status-add input,.video-search input,.reel-comment-add input{
+  border:1.5px solid var(--primary-light);border-radius:999px}
+.bottomnav{background:rgba(255,255,255,.96);border-top:2.5px solid var(--gold-light);
+  box-shadow:0 -4px 18px rgba(0,0,0,.10);padding-top:6px}
+body.page-theme-tiktok .bottomnav,body.night .bottomnav{background:rgba(18,18,18,.97)}
+.nav-btn{border-radius:16px;padding:7px 2px}
+.nav-btn.active{background:var(--primary-light);color:var(--primary-dark)}
+body.page-theme-tiktok .nav-btn.active{background:#2e2e2e;color:#fff}
+.toast{border:2px solid var(--gold-light)}

@@ -26,9 +26,9 @@ const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8
 const fakeAudio = Buffer.from('fake-voice-bytes').toString('base64');
 const fakeVideo = Buffer.from('fake-video-bytes-0123456789').toString('base64');
 
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
-const stranger = (await api('/api/profile', { body: { name: 'غريبة' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
+const stranger = (await api('/api/profile', { body: { name: 'غريبة', password: 'test1234' } })).data;
 await befriend(wafaa, friend);
 
 // صورة في محادثة صديقة + خصوصية

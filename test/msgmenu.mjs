@@ -19,7 +19,11 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v32', sw.includes("const CACHE = 'wafaa-v32'"));
+check('sw v33', sw.includes("const CACHE = 'wafaa-v34'"));
+check('v33 new UI approved preview', css.includes('v33: الواجهة الجديدة') && css.includes('--gold')
+  && css.includes('.chat-list-search') && html.includes('id="chatSearchList"')
+  && html.includes('🔑 تسجيل الدخول') && html.includes('id="updateBtn"')
+  && app.includes('واجهة جديدة زوينة') && !html.includes('تطبيق المحادثة ديالك'));
 check('no instruction text under composer + messages fill screen', !html.includes('wa-note')
   && !html.includes('اضغط مطولاً على الميكروفون باش تصيفط')
   && css.includes('height:100dvh') && css.includes('body.chat-full .wa-messages'));
@@ -53,7 +57,7 @@ check('bubble colors mine vs friend + group sender', html.includes('id="setMyBub
   && html.includes('data-friend-bubble="silver"') && css.includes('--mine-bg')
   && css.includes('--friend-bg') && css.includes('sender-colored')
   && app.includes('SENDER_COLORS') && app.includes('لون رسائلي'));
-check('changelog v30', app.includes("APP_VERSION = 'wafaa-v32'")
+check('changelog v30', app.includes("APP_VERSION = 'wafaa-v34'")
   && app.includes('اضغطي مطولاً') && app.includes('بملء الشاشة') && app.includes('ثيمات ألوان'));
 check('personalization ui', html.includes('التخصيص') && html.includes('id="setFontFamily"')
   && html.includes('id="setFontColor"') && html.includes('id="setAppBg"')
@@ -68,9 +72,9 @@ check('personalization css+js+spoken', css.includes('body.fontfam-cairo')
   && app.includes('حماية القراءة')
   && app.includes('نوع الخط') && app.includes('خلفية التطبيق'));
 
-const A = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
-const B = (await api('/api/profile', { body: { name: 'مريم' } })).data;
-const C = (await api('/api/profile', { body: { name: 'خديجة' } })).data;
+const A = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
+const B = (await api('/api/profile', { body: { name: 'مريم', password: 'test1234' } })).data;
+const C = (await api('/api/profile', { body: { name: 'خديجة', password: 'test1234' } })).data;
 async function befriend(x, y) {
   await api('/api/friends/request', { token: x.token, body: { code: y.user.code } });
   const st = (await api('/api/state', { token: y.token })).data;

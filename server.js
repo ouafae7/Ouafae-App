@@ -143,6 +143,15 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
   CREATE TABLE IF NOT EXISTS pinned_messages(
     user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id))`);
+  // كلمة السر v34: الاسم بوحدو ما يكفيش للدخول لحساب واحد آخر
+  addCol('users','password_hash','TEXT'); addCol('users','name_norm','TEXT');
+  db.exec(`CREATE TABLE IF NOT EXISTS user_sessions(
+    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_users_name_norm ON users(name_norm)`);
+  for (const u of db.prepare('SELECT id,name FROM users WHERE name_norm IS NULL').all())
+    db.prepare('UPDATE users SET name_norm=? WHERE id=?')
+      .run(String(u.name||'').trim().replace(/\s+/g,' ').toLowerCase(), u.id);
   if (groupReceiptsNew) db.exec(`INSERT OR IGNORE INTO group_message_receipts
     (message_id,user_id,delivered_at,read_at)
     SELECT gm.id, gmb.user_id, gm.created_at, gm.created_at
@@ -153,6 +162,32 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
 const id = () => crypto.randomUUID();
 const now = () => Date.now();
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const normName = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const hashPassword = (pw) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return 'scrypt$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex');
+};
+const verifyPassword = (pw, stored) => {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const calc = crypto.scryptSync(String(pw), parts[1], 64);
+  const want = Buffer.from(parts[2], 'hex');
+  return calc.length === want.length && crypto.timingSafeEqual(calc, want);
+};
+const issueSession = (userId) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO user_sessions VALUES (?,?,?,?)').run(hash(token), userId, now(), now());
+  return token;
+};
+const loginAttempts = new Map(); // ip|name -> [fail timestamps]
+const loginRateLimited = (key) => {
+  const arr = (loginAttempts.get(key) || []).filter((x) => now() - x < 15 * 60e3);
+  loginAttempts.set(key, arr); return arr.length >= 8;
+};
+const recordLoginFail = (key) => {
+  const arr = (loginAttempts.get(key) || []).filter((x) => now() - x < 15 * 60e3);
+  arr.push(now()); loginAttempts.set(key, arr);
+};
 // محادثة خاصة: غير تجزئات SHA-256 هنا، الكود والتوكن الأصليين ما كاينينش في الكود
 const PRIVATE_CODE_HASH = process.env.PRIVATE_CODE_HASH ||
   '0387cc0a2d7190a58b7c2aded56aa14dc0b88c344f5b422aca97462d874a0be9';
@@ -599,6 +634,12 @@ function readBody(req, limit = 4 * 1024 * 1024) {
 function auth(req, url) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || url.searchParams.get('token') || '';
   if (!token) return null;
+  const sess = db.prepare(`SELECT u.* FROM user_sessions s JOIN users u ON u.id=s.user_id
+    WHERE s.token_hash=?`).get(hash(token));
+  if (sess) {
+    db.prepare('UPDATE user_sessions SET last_seen=? WHERE token_hash=?').run(now(), hash(token));
+    return sess;
+  }
   return db.prepare('SELECT * FROM users WHERE token_hash=?').get(hash(token)) || null;
 }
 const requestAttempts = new Map(); // userId -> [timestamps]
@@ -725,15 +766,45 @@ async function handleApi(req, res, url) {
     if (route === 'health') return json(res, 200, { ok: true, time: now() });
 
     if (route === 'profile' && req.method === 'POST') {
-      const { name } = await readBody(req);
-      const clean = String(name || '').trim().slice(0, 40);
+      // تسجيل الدخول بالاسم + كلمة السر: الاسم بوحدو ما يدخّلكش لحساب واحد آخر
+      const { name, password } = await readBody(req);
+      const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      const pw = String(password || '');
       if (!clean) return json(res, 400, { error: 'خاصك تكتب الاسم' });
-      let code; do { code = makeCode(); } while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code));
-      const token = crypto.randomBytes(32).toString('hex');
-      const user = { id: id(), name: clean, code, token_hash: hash(token), settings: '{}', created_at: now() };
-      db.prepare('INSERT INTO users (id,name,code,token_hash,settings,created_at) VALUES (?,?,?,?,?,?)')
-        .run(user.id, user.name, user.code, user.token_hash, user.settings, user.created_at);
-      return json(res, 201, { user: pub(user), token });
+      if (pw.length < 4 || pw.length > 100)
+        return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
+      const key = (req.socket.remoteAddress || '') + '|' + normName(clean);
+      if (loginRateLimited(key))
+        return json(res, 429, { error: 'محاولات كثيرة، تسنى ربع ساعة وعاود' });
+      const rows = db.prepare('SELECT * FROM users WHERE name_norm=? ORDER BY created_at ASC')
+        .all(normName(clean));
+      if (!rows.length) {
+        let code; do { code = makeCode(); } while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code));
+        const user = { id: id(), name: clean, code, settings: '{}', created_at: now() };
+        const token = issueSession(user.id);
+        db.prepare(`INSERT INTO users (id,name,code,token_hash,settings,created_at,password_hash,name_norm)
+          VALUES (?,?,?,?,?,?,?,?)`)
+          .run(user.id, user.name, user.code, hash(token), user.settings, user.created_at,
+            hashPassword(pw), normName(clean));
+        return json(res, 201, { user: pub(user), token, created: true, hasPassword: true });
+      }
+      const withPw = rows.filter((u) => u.password_hash);
+      if (withPw.length) {
+        const user = withPw.find((u) => verifyPassword(pw, u.password_hash));
+        if (!user) {
+          recordLoginFail(key);
+          return json(res, 401, { error: 'كلمة السر غلاطة 🔑 عاود المحاولة' });
+        }
+        loginAttempts.delete(key);
+        return json(res, 200, { user: pub(user), token: issueSession(user.id),
+          created: false, hasPassword: true });
+      }
+      // حساب قديم بلا كلمة سر: أول دخول كيدير ليه كلمة السر اللي كتبها
+      const user = rows[0];
+      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), user.id);
+      loginAttempts.delete(key);
+      return json(res, 200, { user: pub(user), token: issueSession(user.id),
+        created: false, hasPassword: true, passwordSet: true });
     }
 
     // ---------- جهة الإدارة/الترحيل (توكن إداري): محادثة خاصة + مساعدون ----------
@@ -1176,7 +1247,25 @@ async function handleApi(req, res, url) {
     const mySettings = () => { try { return JSON.parse(me.settings || '{}'); } catch { return {}; } };
 
     if (route === 'me' && req.method === 'GET')
-      return json(res, 200, { user: pub(me), settings: mySettings() });
+      return json(res, 200, { user: pub(me), settings: mySettings(), hasPassword: !!me.password_hash });
+
+    if (route === 'me/password' && req.method === 'POST') {
+      const { password, currentPassword } = await readBody(req);
+      const pw = String(password || '');
+      if (pw.length < 4 || pw.length > 100)
+        return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
+      if (me.password_hash && !verifyPassword(String(currentPassword || ''), me.password_hash))
+        return json(res, 401, { error: 'كلمة السر الحالية غلاطة 🔑' });
+      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), me.id);
+      me.password_hash = 'set';
+      // نسدو الجلسات الأخرى والتوكن القديم، وتبقى غير هاد الجلسة
+      const cur = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      db.prepare('DELETE FROM user_sessions WHERE user_id=? AND token_hash!=?')
+        .run(me.id, hash(cur));
+      db.prepare('UPDATE users SET token_hash=? WHERE id=?')
+        .run(hash(crypto.randomBytes(32).toString('hex')), me.id);
+      return json(res, 200, { ok: true, hasPassword: true });
+    }
 
     if (route === 'me/qr' && req.method === 'GET') {
       const dataUrl = await QRCode.toDataURL(me.code, { width: 420, margin: 2,
@@ -1187,9 +1276,12 @@ async function handleApi(req, res, url) {
     if (route === 'me' && req.method === 'POST') {
       const body = await readBody(req);
       if (body.name !== undefined) {
-        const clean = String(body.name).trim().slice(0, 40);
+        const clean = String(body.name).trim().replace(/\s+/g, ' ').slice(0, 40);
         if (!clean) return json(res, 400, { error: 'الاسم ما يمكنش يكون خاوي' });
-        db.prepare('UPDATE users SET name=? WHERE id=?').run(clean, me.id); me.name = clean;
+        if (db.prepare('SELECT 1 FROM users WHERE name_norm=? AND id!=?').get(normName(clean), me.id))
+          return json(res, 409, { error: 'هاد الاسم مستعمل، اختار اسم آخر' });
+        db.prepare('UPDATE users SET name=?, name_norm=? WHERE id=?').run(clean, normName(clean), me.id);
+        me.name = clean; me.name_norm = normName(clean);
       }
       if (body.settings !== undefined) {
         db.prepare('UPDATE users SET settings=? WHERE id=?').run(JSON.stringify(body.settings), me.id);
@@ -1213,7 +1305,7 @@ async function handleApi(req, res, url) {
       }
       const blocked = db.prepare('SELECT blocked_id FROM blocks WHERE blocker_id=?').all(me.id)
         .map((r) => pub(getUser(r.blocked_id))).filter(Boolean);
-      return json(res, 200, { user: pub(me), settings: mySettings(), friends, incoming, outgoing, blocked, badges: badgeCounts(me) });
+      return json(res, 200, { user: pub(me), settings: mySettings(), hasPassword: !!me.password_hash, friends, incoming, outgoing, blocked, badges: badgeCounts(me) });
     }
 
     if (route === 'badges' && req.method === 'GET')

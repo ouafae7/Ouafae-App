@@ -48,7 +48,7 @@
     <div class="logo">💗</div>
     <div>
       <h1>تواصل وفاء</h1>
-      <p class="subtitle">تطبيق المحادثة ديالك</p>
+      
     </div>
     <button id="voiceCmdBtn" class="top-mic" aria-label="هضري مع التطبيق، أوامر صوتية" title="هضري مع التطبيق 🎙️" data-speak="هضري مع التطبيق">🎙️</button>
     <button id="updateBtn" class="btn small icon-only" title="تحديث" aria-label="تحديث" data-speak="تحديث">🔄</button>
@@ -59,12 +59,15 @@
 
   <section id="onboarding" class="card hidden">
     <h2>مرحبا بيك 🌸</h2>
-    <p>كتب الاسم ديالك باش نبداو، وغادي يعطيك التطبيق كود خاص بيك تشاركو مع صحابك.</p>
+    <p>كتب الاسم ديالك وكلمة السر باش نبداو، وغادي يعطيك التطبيق كود خاص بيك تشاركو مع صحابك.</p>
     <label class="field">الاسم ديالك
-      <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="name">
+      <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="username">
+    </label>
+    <label class="field">كلمة السر 🔑
+      <input id="passwordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="current-password">
     </label>
     <button id="createProfileBtn" class="btn big primary full login-btn" aria-label="تسجيل الدخول" title="تسجيل الدخول" data-speak="تسجيل الدخول">🔑 تسجيل الدخول</button>
-    <p class="note">إنشاء حساب: إلا ما عندكش حساب، كتب الاسم ديالك واضغط على «تسجيل الدخول» وغادي يتصايب ليك حسابك.</p>
+    <p class="note">إنشاء حساب: إلا ما عندكش حساب، كتب الاسم واختار كلمة سر واضغط على «تسجيل الدخول» وغادي يتصايب ليك حسابك. إلا عندك حساب، دخل بنفس الاسم وكلمة السر ديالك — حتى واحد ما يقدر يدخل لحسابك غير بالاسم.</p>
     <button id="guestBtn" class="btn big full" aria-label="تصفح كضيف" title="تصفح كضيف" data-speak="تصفح كضيف">تصفح كضيف 👀</button>
     <p class="note">⚠️ هاد التطبيق خاصو الإنترنت ولا الويفي باش يوصل للناس البعاد. عرض نجمة 6 ديال الواتساب بوحدو ما غاديش يخدمو.</p>
   </section>
@@ -82,7 +85,7 @@
         <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️<span class="tab-badge hidden" data-badge="settings" aria-hidden="true"></span></button>
       </div>
       <div class="page-dots" id="pageDots"></div>
-      <p class="note" id="voiceCmdHint">🎙️ اضغطي على الميكروفون الفوق وهضري: «واتساب»، «ذهبي»، «محادثة مع…»، «المفضلة»…</p>
+      <p class="note hidden" id="voiceCmdHint" aria-hidden="true">🎙️ اضغطي على الميكروفون الفوق وهضري: «واتساب»، «ذهبي»، «محادثة مع…»، «المفضلة»…</p>
     </div>
         <section id="tab-home" class="tab">
       <div class="card">
@@ -197,6 +200,7 @@
       </div>
       <div class="card">
         <h2 class="icon-only-title" aria-label="المحادثات" title="المحادثات" data-speak="المحادثات">💬</h2>
+        <input id="chatSearchList" class="chat-list-search" type="search" placeholder="🔍 قلّبي…" aria-label="قلّبي في المحادثات">
         <div id="chatFriendsList"></div>
       </div>
       <div class="card">
@@ -511,6 +515,15 @@
           <input id="setName" type="text" maxlength="40">
         </label>
         <button id="saveNameBtn" class="btn primary icon-only" aria-label="حفظ" title="حفظ" data-speak="حفظ">💾</button>
+        <h3 class="icon-only-title" aria-label="كلمة السر" title="كلمة السر 🔑" data-speak="كلمة السر">🔑</h3>
+        <p class="note" id="passwordNote">كلمة السر كتحمي حسابك: حتى واحد ما يدخل غير بالاسم ديالك.</p>
+        <label class="field" id="currentPasswordField">كلمة السر الحالية
+          <input id="currentPasswordInput" type="password" maxlength="100" autocomplete="current-password">
+        </label>
+        <label class="field">كلمة السر الجديدة
+          <input id="newPasswordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="new-password">
+        </label>
+        <button id="savePasswordBtn" class="btn primary" aria-label="حفظ كلمة السر" title="حفظ كلمة السر" data-speak="حفظ كلمة السر">🔑 حفظ كلمة السر</button>
         <h3 class="icon-only-title" aria-label="الصورة الشخصية" title="الصورة الشخصية" data-speak="الصورة الشخصية">🖼️</h3>
         <div class="avatar-picker">
           <div id="myAvatarPreview" class="avatar big-avatar">💗</div>

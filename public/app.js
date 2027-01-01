@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'
   myBubble:'default', friendBubble:'default' };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
+let hasPassword = true, passwordPrompted = false;
 let state = { friends:[], incoming:[], outgoing:[], blocked:[] };
 let selectedFriend = null, chatFriend = null, ws = null, wsRetry = 0;
 let markedUnread = new Set();
@@ -144,6 +145,13 @@ function saveSettings() {
 async function refreshState() {
   state = await api('/api/state');
   me = state.user;
+  hasPassword = state.hasPassword !== false;
+  renderPasswordSettings();
+  if (!hasPassword && !passwordPrompted) {
+    passwordPrompted = true;
+    setTimeout(() => { toast('ديري كلمة سر 🔑 في الإعدادات باش تحمي حسابك');
+      guideSpeak('ديري كلمة سر في الإعدادات باش حتى واحد ما يدخل لحسابك'); }, 1200);
+  }
   settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
   if (!localStorage.getItem('wafaa_font_small_v4')) {
     localStorage.setItem('wafaa_font_small_v4', '1');
@@ -855,6 +863,25 @@ $('#saveNameBtn').addEventListener('click', async () => {
   try {
     const r = await api('/api/me', { method:'POST', body: JSON.stringify({ name: $('#setName').value }) });
     me = r.user; toast('تحفظ الاسم ✅');
+  } catch (e) { toast(e.message); }
+});
+function renderPasswordSettings() {
+  const note = $('#passwordNote'), cur = $('#currentPasswordField');
+  if (!note) return;
+  note.textContent = hasPassword
+    ? 'حسابك محمي بكلمة سر 🔑 حتى واحد ما يدخل غير بالاسم ديالك.'
+    : '⚠️ ما عندكش كلمة سر دابا: ديري وحدة باش حتى واحد ما يدخل لحسابك غير بالاسم.';
+  if (cur) cur.classList.toggle('hidden', !hasPassword);
+}
+$('#savePasswordBtn').addEventListener('click', async () => {
+  const password = $('#newPasswordInput').value;
+  if (password.length < 4) return toast('كلمة السر خاصها تكون 4 حروف ولا كثر 🔑');
+  try {
+    await api('/api/me/password', { method:'POST', body: JSON.stringify({
+      password, currentPassword: $('#currentPasswordInput').value }) });
+    hasPassword = true; renderPasswordSettings();
+    $('#newPasswordInput').value = ''; $('#currentPasswordInput').value = '';
+    toast('تحفظات كلمة السر 🔑✅'); guideSpeak('تحفظات كلمة السر، حسابك محمي');
   } catch (e) { toast(e.message); }
 });
 const bind = (id, key, parse = (el) => el.checked) =>
@@ -2354,9 +2381,17 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v32';
+const APP_VERSION = 'wafaa-v34';
 const CHANGELOG = [
-  { version:'wafaa-v32', title:'الجديد ✨', items:[
+  { version:'wafaa-v34', title:'الجديد ✨', items:[
+    'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
+    'المحادثة ملء الشاشة بفقاعات واضحة، وفيسبوك وتيك توك بشكل الريلز، وكل صفحة بلونها',
+    'كلمة السر 🔑: الدخول بالاسم وكلمة السر، حتى واحد ما يقدر يدخل لحساب واحد آخر غير بالاسم',
+  ]},
+  { version:'wafaa-v33', title:'قبل', items:[
+    'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
+  ]},
+  { version:'wafaa-v32', title:'قبل', items:[
     'حيّدنا الكتابة اللي كانت تحت الرسائل، وخلفية الرسائل ولات كتعمّر الشاشة كاملة 📱',
   ]},
   { version:'wafaa-v31', title:'قبل', items:[
@@ -2504,9 +2539,13 @@ try {
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
+  const password = $('#passwordInput').value;
   if (!name) return toast('كتب الاسم ديالك');
+  if (password.length < 4) { toast('كتب كلمة السر، 4 حروف ولا كثر 🔑');
+    guideSpeak('كتب كلمة السر، ربعة حروف ولا كثر'); return; }
   try {
-    const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name }) });
+    const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name, password }) });
+    if (r.passwordSet) toast('تصايبات كلمة السر لحسابك 🔑✅');
     token = r.token; localStorage.setItem('wafaa_token', token);
     await enterApp();
   } catch (e) { toast(e.message); }
@@ -2533,7 +2572,7 @@ async function enterApp() {
     catch { token = ''; localStorage.removeItem('wafaa_token'); }
   }
   $('#onboarding').classList.remove('hidden');
-  welcomePending = 'مرحبا بيك. كتب الاسم ديالك واضغط على تسجيل الدخول، ولا تصفح كضيف';
+  welcomePending = 'مرحبا بيك. كتب الاسم ديالك وكلمة السر واضغط على تسجيل الدخول، ولا تصفح كضيف';
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
     guideSpeak(welcomePending); welcomePending = '';
   }
@@ -2701,3 +2740,9 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
     if (file) { vp.src = URL.createObjectURL(file); vp.classList.remove('hidden'); vp.className = 'vfilter-' + (vf ? vf.value : 'none'); vp.play().catch(()=>{}); }
   }, true);
 })();
+
+// v33: بحث سريع في لائحة المحادثات 🔍
+(function(){ const inp=document.querySelector('#chatSearchList'); if(!inp) return;
+  inp.addEventListener('input',()=>{ const q=inp.value.trim();
+    document.querySelectorAll('#chatFriendsList .friend-row, #groupsList .friend-row').forEach(r=>{
+      r.style.display=(!q || (r.dataset.convName||r.textContent).includes(q))?'':'none'; }); }); })();

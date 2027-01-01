@@ -21,9 +21,9 @@ async function befriend(a, b) {
   await api(`/api/friends/${st.data.incoming[0].friendshipId}/accept`, { token: b.token, body: {} });
 }
 
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
-const stranger = (await api('/api/profile', { body: { name: 'غريبة' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
+const stranger = (await api('/api/profile', { body: { name: 'غريبة', password: 'test1234' } })).data;
 await befriend(wafaa, friend);
 
 // الصورة الشخصية: إيموجي وصورة، وكتبان للأصدقاء

@@ -16,8 +16,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const health = await api('/api/health');
 check('health', health.data.ok === true);
 
-const a = (await api('/api/profile', null, { name: 'وفاء' })).data;
-const b = (await api('/api/profile', null, { name: 'مريم' })).data;
+const a = (await api('/api/profile', null, { name: 'وفاء', password: 'test1234' })).data;
+const b = (await api('/api/profile', null, { name: 'مريم', password: 'test1234' })).data;
 check('إنشاء جوج بروفايلات', !!a.token && !!b.token);
 check('كود من 10 حروف', a.user.code.length === 10 && b.user.code.length === 10);
 
