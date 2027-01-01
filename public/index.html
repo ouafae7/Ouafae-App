@@ -37,6 +37,8 @@
       <h1>تواصل وفاء</h1>
       <p class="subtitle">تطبيق المحادثة ديالك</p>
     </div>
+    <button id="notifBtn" class="btn small" title="الإشعارات">🔔<span id="notifBadge" class="badge hidden">0</span></button>
+    <button id="myProfileBtn" class="btn small" title="الملف ديالي">👤 الملف ديالي</button>
     <span id="connDot" class="conn-dot" title="الاتصال"></span>
   </header>
 
@@ -61,8 +63,32 @@
           <button id="statusVoiceBtn" class="btn small">🎙️ صوت</button>
           <label class="btn small">📷 صورة<input id="statusPhotoInput" type="file" accept="image/*" class="hidden"></label>
         </div>
+        <label class="field">شكون يشوف الحالة
+          <select id="statusAudience"><option value="friends">الأصدقاء كاملين</option><option value="close">الأصدقاء المقربين 💚 غير</option></select>
+        </label>
         <p class="note">الحالة كتبقى 24 ساعة وكيشوفوها غير أصدقائك.</p>
         <div id="statusViewer" class="status-viewer hidden"></div>
+      </div>
+      <div class="card">
+        <h2>المنشورات 📝</h2>
+        <div class="status-add">
+          <input id="postTextInput" type="text" placeholder="شنو في بالك؟ كتب منشور... #هاشتاغ" maxlength="2000">
+          <button id="postTextBtn" class="btn primary small">نشر</button>
+          <label class="btn small">📷 صورة<input id="postPhotoInput" type="file" accept="image/*" class="hidden"></label>
+        </div>
+        <div id="postsFeed"><p class="note">ما كاين حتى منشور دابا.</p></div>
+      </div>
+      <div class="card">
+        <h2>المناسبات 🎉</h2>
+        <div id="eventsList"><p class="note">ما كاينة حتى مناسبة.</p></div>
+        <label class="field">اسم المناسبة<input id="eventTitleInput" type="text" maxlength="120" placeholder="مثال: عيد ميلاد 🎂"></label>
+        <label class="field">الوقت<input id="eventAtInput" type="datetime-local"></label>
+        <div id="eventInvitePick"></div>
+        <button id="createEventBtn" class="btn primary full">صايب المناسبة وعيّط لصحابك 🎉</button>
+      </div>
+      <div class="card">
+        <h2>ذكريات 🕰️</h2>
+        <div id="memoriesBox"><p class="note">ذكرياتك القديمة غادي يبانو هنا.</p></div>
       </div>
       <div id="requestsBox" class="card hidden">
         <h2>طلبات الصداقة</h2>
@@ -81,6 +107,8 @@
       <div class="card">
         <h2>المفضلة ⭐</h2>
         <div id="favoritesList"><p class="note">اضغطي على ⭐ حدا أي رسالة باش تحفظيها هنا.</p></div>
+        <h3>الفيديوهات المحفوظة 🔖</h3>
+        <div id="savedVideosList"><p class="note">اضغطي 🔖 على أي فيديو باش ترجعي ليه من بعد.</p></div>
       </div>
       <p class="note">⚠️ خاص الإنترنت ولا الويفي عندك وعند صاحبك، ويكون حالّ التطبيق باش يوصلو الرنين والصوت. نجمة 6 ديال الواتساب بوحدها ما كتخدمش هاد التطبيق.</p>
     </section>
@@ -131,10 +159,17 @@
           <h2 id="chatTitle"></h2>
           <button id="chatPinBtn" class="btn small" title="ثبت المحادثة">📌</button>
           <button id="chatRingBtn" class="btn primary">📞 صوني</button>
+          <button id="chatCallBtn" class="btn small" title="مكالمة صوتية مباشرة">🎙️ مكالمة</button>
+          <button id="chatVideoCallBtn" class="btn small" title="مكالمة فيديو">📹 فيديو</button>
           <button id="chatBlockBtn" class="btn danger small">بلوكي</button>
         </div>
         <p class="note">اضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
         <input id="chatSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
+        <p id="chatPresence" class="note"></p>
+        <label class="field">الرسائل تختفي ⏳
+          <select id="chatDisappear"><option value="0">ما تختفيش</option><option value="3600000">بعد ساعة</option><option value="86400000">بعد نهار</option><option value="604800000">بعد أسبوع</option></select>
+        </label>
+        <p id="quoteBar" class="note hidden"></p>
         <div id="messages" class="messages"></div>
         <div class="schedule-row hidden" id="scheduleRow-chat">
           <input type="datetime-local" id="scheduleAt-chat">
@@ -144,6 +179,7 @@
         <div class="composer">
           <button class="btn sticker-toggle" data-stickers="chat" title="ملصقات">😊</button>
           <label class="btn photo-label" title="صورة">📷<input id="chatPhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button id="viewOnceBtn" class="btn small" title="صورة تتشاف مرة وحدة">👁️ مرة وحدة: لا</button>
           <button class="btn" data-schedule="chat" title="رسالة مجدولة">⏰</button>
           <input id="msgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
           <button id="sendMsgBtn" class="btn primary">صيفط</button>
@@ -171,7 +207,11 @@
         <label class="field">عنوان الفيديو
           <input id="videoCaptionInput" type="text" maxlength="500" placeholder="كتب عنوان ولا وصف...">
         </label>
+        <label class="field">فلتر الفيديو ✨
+          <select id="videoFilter"><option value="none">بلا فلتر</option><option value="warm">دافئ 🌅</option><option value="cool">بارد ❄️</option><option value="bw">أبيض وأسود 🎞️</option><option value="vivid">ألوان قوية 🌈</option></select>
+        </label>
         <label class="btn primary full">🎬 نشري فيديو<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <div id="hashtagsRow" class="hashtags-row"></div>
         <p class="note">فيديو قصير حتى 3 دقائق، وكيشوفوه غير أصدقائك. اضغطي على الفيديو باش يخدم الصوت.</p>
       </div>
       <div id="videoFeed" class="video-feed"></div>
@@ -282,6 +322,9 @@
         <label class="switch-row">نقبل طلبات صداقة جداد
           <input type="checkbox" id="setAcceptRequests" checked>
         </label>
+        <h3>الأصدقاء المقربين 💚</h3>
+        <p class="note">الحالات اللي كتختاري ليها «المقربين» كيشوفوها غير هادو.</p>
+        <div id="closeFriendsList"><p class="note">ما عندك أصدقاء دابا.</p></div>
         <h3>المحظورون 🚫</h3>
         <div id="blockedList"><p class="note">ما كاين حتى واحد محظور.</p></div>
         <button id="resetSettingsBtn" class="btn danger full">رجوع الإعدادات كيف كانت</button>
@@ -364,6 +407,31 @@
       </div>
     </section>
 
+    <section id="tab-notifications" class="tab hidden">
+      <div class="card">
+        <h2>الإشعارات 🔔</h2>
+        <p class="note">الإشعارات كيوصلوك والتطبيق محلول. إلا كان مسدود، غادي تلقايهم هنا ملي تحليه.</p>
+        <div id="notificationsList"><p class="note">ما كاين حتى إشعار.</p></div>
+        <button id="notifReadBtn" class="btn full">علّم الكل كمقروء ✅</button>
+        <button class="btn full" data-back-home>رجوع للرئيسية 🏠</button>
+      </div>
+    </section>
+    <section id="tab-profile" class="tab hidden">
+      <div class="card" id="profileBox"><p class="note">كنحمّل الملف…</p></div>
+      <button class="btn full" data-back-home>رجوع للرئيسية 🏠</button>
+    </section>
+    <div id="callOverlay" class="ring-overlay hidden">
+      <div class="ring-card">
+        <h2 id="callTitle">مكالمة 📞</h2>
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay playsinline muted></video>
+        <audio id="remoteAudio" autoplay></audio>
+        <div class="ring-actions">
+          <button id="callAcceptBtn" class="btn big primary hidden">جاوب ✅</button>
+          <button id="callEndBtn" class="btn big danger">قطع 📴</button>
+        </div>
+      </div>
+    </div>
     <nav class="bottomnav">
       <button data-tab="home" class="nav-btn active">🏠<span>الرئيسية</span></button>
       <button data-tab="chat" class="nav-btn">💬<span>المحادثات</span></button>
@@ -378,5 +446,6 @@
 </main>
 <script src="/voicefx.js"></script>
 <script src="/app.js"></script>
+<script src="/features.js"></script>
 </body>
 </html>

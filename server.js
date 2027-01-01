@@ -77,6 +77,19 @@ CREATE TABLE IF NOT EXISTS video_comments(
   id TEXT PRIMARY KEY, video_id TEXT NOT NULL, user_id TEXT NOT NULL,
   text TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_videos_user ON videos(user_id,created_at);
+CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,text TEXT DEFAULT '',photo_file TEXT,shared_from TEXT,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS post_reactions(post_id TEXT NOT NULL,user_id TEXT NOT NULL,reaction TEXT NOT NULL,PRIMARY KEY(post_id,user_id));
+CREATE TABLE IF NOT EXISTS post_comments(id TEXT PRIMARY KEY,post_id TEXT NOT NULL,user_id TEXT NOT NULL,text TEXT NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,type TEXT NOT NULL,text TEXT NOT NULL,ref_id TEXT,is_read INTEGER DEFAULT 0,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS saved_videos(user_id TEXT NOT NULL,video_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,video_id));
+CREATE TABLE IF NOT EXISTS saved_posts(user_id TEXT NOT NULL,post_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,post_id));
+CREATE TABLE IF NOT EXISTS message_reactions(message_id TEXT NOT NULL,user_id TEXT NOT NULL,reaction TEXT NOT NULL,PRIMARY KEY(message_id,user_id));
+CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS event_invites(event_id TEXT NOT NULL,user_id TEXT NOT NULL,rsvp TEXT DEFAULT '',PRIMARY KEY(event_id,user_id));
+CREATE TABLE IF NOT EXISTS close_friends(user_id TEXT NOT NULL,friend_id TEXT NOT NULL,PRIMARY KEY(user_id,friend_id));
+CREATE TABLE IF NOT EXISTS highlights(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,type TEXT NOT NULL,text TEXT DEFAULT '',audio_file TEXT,photo_file TEXT,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS follows(user_id TEXT NOT NULL,follow_id TEXT NOT NULL,PRIMARY KEY(user_id,follow_id));
+CREATE TABLE IF NOT EXISTS chat_settings(pair_key TEXT PRIMARY KEY,disappear_ms INTEGER DEFAULT 0);
 `);
 // ترحيل آمن لقاعدة موجودة: أعمدة الصوت والرنين في المحادثة الخاصة
 {
@@ -91,6 +104,11 @@ CREATE INDEX IF NOT EXISTS idx_videos_user ON videos(user_id,created_at);
     const tc = db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
     if (!tc.includes('photo_file')) db.exec(`ALTER TABLE ${t} ADD COLUMN photo_file TEXT`);
   }
+  const addCol=(t,c,ty)=>{const cc=db.prepare(`PRAGMA table_info(${t})`).all().map(x=>x.name); if(!cc.includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${ty}`);};
+  addCol('messages','reply_to','TEXT'); addCol('messages','expires_at','INTEGER');
+  addCol('messages','view_once','INTEGER DEFAULT 0'); addCol('messages','viewed_at','INTEGER');
+  addCol('statuses','audience','TEXT'); addCol('videos','filter','TEXT');
+  addCol('users','last_seen','INTEGER'); addCol('video_likes','reaction','TEXT');
 }
 
 const id = () => crypto.randomUUID();
@@ -152,6 +170,12 @@ const ASSISTANTS = {
     welcome: 'سلام 🌍 أنا المترجمة، كنترجم بين العربية والفرنسية والإنجليزية. صيفطي ليا الكلمة ولا الجملة اللي بغيتي نترجمها ليك.' },
   health: { name: 'مساعدة الصحة', icon: '🩺', desc: 'معلومات صحية عامة فقط',
     welcome: 'سلام 🩺 أنا مساعدة الصحة، كنعطي معلومات صحية عامة ونصائح بسيطة. أنا ماشي طبيبة، وإلا عندك أعراض ولا ألم خاصك تشوفي الطبيب.' },
+  news: { name: 'مساعدة الأخبار', icon: '📰', desc: 'أخبار المغرب من مصادر موثوقة',
+    welcome: 'سلام 📰 أنا مساعدة الأخبار، كنعطيك آخر أخبار المغرب من مصادر موثوقة وكنسمي ليك المصدر، بلا إشاعات. شنو بغيتي تعرفي؟' },
+  quran: { name: 'مساعدة القرآن والأذكار', icon: '📿', desc: 'قرآن وأذكار من مصادر موثوقة',
+    welcome: 'سلام 📿 أنا مساعدة القرآن والأذكار، كنعاونك في الحفظ والأذكار والتفسير البسيط من مصادر موثوقة. شنو بغيتي اليوم؟' },
+  writer: { name: 'كاتبة المنشورات', icon: '✍️', desc: 'كتكتب ليك منشورات وعناوين فيديو',
+    welcome: 'سلام ✍️ أنا كاتبة المنشورات، كنعاونك تكتبي منشورات وعناوين فيديوهات زوينة. قولي ليا الموضوع ونكتب ليك.' },
   chef: { name: 'الشيف', icon: '👩‍🍳', desc: 'وصفات وأفكار للطبخ',
     welcome: 'سلام 👩‍🍳 أنا الشيف، كنعاونك بالوصفات وأفكار الطبخ. شنو عندك في الكوزينة وبغيتي تطيبي بيه؟' },
 };
@@ -230,7 +254,7 @@ function makeCode() {
   for (let i = 0; i < 10; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
   return c;
 }
-const pub = (u) => u && ({ id: u.id, name: u.name, code: u.code, avatar: u.avatar || null });
+const pub = (u) => u && ({ id: u.id, name: u.name, code: u.code, avatar: u.avatar || null, online: typeof isOnline==='function' ? isOnline(u.id) : false, lastSeen: u.last_seen || null });
 const getUser = (uid) => db.prepare('SELECT * FROM users WHERE id=?').get(uid);
 const isBlocked = (a, b) =>
   !!db.prepare('SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)').get(a, b, b, a);
@@ -271,7 +295,7 @@ const groupMsgOut = (m) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
 
 // ---------- الفيديوهات 🎬 (ريلز: أصدقاء فقط) ----------
 const userSettings = (u) => { try { return JSON.parse((u && u.settings) || '{}'); } catch { return {}; } };
-const videoOut = (v, meId) => ({ id: v.id, user: pub(getUser(v.user_id)),
+const videoOut = (v, meId) => ({ id: v.id, filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pub(getUser(v.user_id)),
   likedBy: db.prepare('SELECT user_id FROM video_likes WHERE video_id=?').all(v.id)
     .map((r) => getUser(r.user_id)).filter(Boolean)
     .filter((u) => u.id !== meId && areFriends(meId, u.id) && !isBlocked(meId, u.id)
@@ -298,7 +322,7 @@ function cleanupExpiredStatuses() {
     db.prepare('DELETE FROM statuses WHERE id=?').run(st.id);
   }
 }
-const statusOut = (st) => ({ id: st.id, user: pub(getUser(st.user_id)), type: st.type,
+const statusOut = (st) => ({ id: st.id, audience: st.audience || 'friends', user: pub(getUser(st.user_id)), type: st.type,
   text: st.text, duration: st.duration ?? null, createdAt: st.created_at,
   expiresAt: st.created_at + STATUS_TTL,
   audioUrl: st.type === 'voice' ? `/api/statuses/${st.id}/audio` : null,
@@ -306,8 +330,30 @@ const statusOut = (st) => ({ id: st.id, user: pub(getUser(st.user_id)), type: st
 function canSeeStatus(me, st) {
   if (!st || st.created_at <= now() - STATUS_TTL) return false;
   if (st.user_id === me.id) return true;
-  return areFriends(me.id, st.user_id) && !isBlocked(me.id, st.user_id);
+  if (!areFriends(me.id, st.user_id) || isBlocked(me.id, st.user_id)) return false;
+  if (st.audience === 'close')
+    return !!db.prepare('SELECT 1 FROM close_friends WHERE user_id=? AND friend_id=?').get(st.user_id, me.id);
+  return true;
 }
+const friendIds = (uid) => db.prepare(`SELECT requester_id,addressee_id FROM friendships
+  WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(uid, uid)
+  .map((r) => r.requester_id === uid ? r.addressee_id : r.requester_id);
+function notify(userId, type, text, refId) {
+  if (!userId) return;
+  const n = { id: id(), user_id: userId, type, text, ref_id: refId || null, created_at: now() };
+  db.prepare('INSERT INTO notifications(id,user_id,type,text,ref_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)')
+    .run(n.id, n.user_id, n.type, n.text, n.ref_id, n.created_at);
+  sendTo(userId, { type: 'notification', notification: { id: n.id, type, text, refId: n.ref_id, createdAt: n.created_at } });
+}
+const canSeePost = (me, post) => !!post && (post.user_id === me.id ||
+  (areFriends(me.id, post.user_id) && !isBlocked(me.id, post.user_id)));
+const postOut = (post, meId) => ({ id: post.id, user: pub(getUser(post.user_id)), text: post.text,
+  photoUrl: post.photo_file ? `/api/posts/${post.id}/photo` : null, sharedFrom: post.shared_from || null,
+  createdAt: post.created_at,
+  reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY reaction').all(post.id),
+  myReaction: (db.prepare('SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=?').get(post.id, meId) || {}).reaction || null,
+  saved: !!db.prepare('SELECT 1 FROM saved_posts WHERE user_id=? AND post_id=?').get(meId, post.id),
+  comments: db.prepare('SELECT COUNT(*) AS n FROM post_comments WHERE post_id=?').get(post.id).n });
 const favOut = (f) => ({ id: f.id, kind: f.kind, text: f.text, audioUrl: f.audio_url,
   fromName: f.from_name, createdAt: f.created_at });
 
@@ -680,14 +726,15 @@ async function handleApi(req, res, url) {
         st.photo_file = `status-${st.id}.${ext}`; st.mime = body.mime;
         fs.writeFileSync(path.join(DATA_DIR, 'photos', st.photo_file), buf);
       } else return json(res, 400, { error: 'نوع الحالة ما معروفش' });
-      db.prepare(`INSERT INTO statuses (id,user_id,type,text,audio_file,photo_file,mime,duration,created_at)
-        VALUES (?,?,?,?,?,?,?,?,?)`)
-        .run(st.id, st.user_id, st.type, st.text, st.audio_file, st.photo_file, st.mime, st.duration, st.created_at);
+      st.audience = body.audience === 'close' ? 'close' : 'friends';
+      db.prepare(`INSERT INTO statuses (id,user_id,type,text,audio_file,photo_file,mime,duration,created_at,audience)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(st.id, st.user_id, st.type, st.text, st.audio_file, st.photo_file, st.mime, st.duration, st.created_at, st.audience);
       const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
         WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
       for (const f of fr) {
         const other = f.requester_id === me.id ? f.addressee_id : f.requester_id;
-        if (!isBlocked(me.id, other)) sendTo(other, { type: 'status-new', status: statusOut(st), from: pub(me) });
+        if (canSeeStatus(getUser(other), st)) sendTo(other, { type: 'status-new', status: statusOut(st), from: pub(me) });
       }
       return json(res, 201, { status: statusOut(st) });
     }
@@ -803,6 +850,7 @@ async function handleApi(req, res, url) {
       db.prepare('INSERT OR REPLACE INTO friendships VALUES (?,?,?,?,?)')
         .run(fid, me.id, target.id, 'pending', now());
       sendTo(target.id, { type: 'friend-request', from: pub(me), friendshipId: fid });
+      notify(target.id, 'friend-request', `${me.name} صيفطات ليك طلب صداقة 🤝`, fid);
       return json(res, 201, { ok: true, to: pub(target) });
     }
 
@@ -837,21 +885,23 @@ async function handleApi(req, res, url) {
       const otherId = msgsMatch[1];
       if (!areFriends(me.id, otherId)) return json(res, 403, { error: 'خاصكم تكونو أصدقاء' });
       const rows = db.prepare(`SELECT * FROM messages WHERE
-        (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created_at ASC LIMIT 300`)
-        .all(me.id, otherId, otherId, me.id);
+        ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))
+        AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at ASC LIMIT 300`)
+        .all(me.id, otherId, otherId, me.id, now());
       return json(res, 200, { messages: rows.map((m) => msgOut(m)) });
     }
 
     if (route === 'messages' && req.method === 'POST') {
-      const { toId, text, type } = await readBody(req);
+      const { toId, text, type, replyTo } = await readBody(req);
       const clean = String(text || '').trim().slice(0, 2000);
       if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
       if (!areFriends(me.id, toId) || isBlocked(me.id, toId))
         return json(res, 403, { error: 'خاصكم تكونو أصدقاء باش تصيفط' });
       const m = { id: id(), from_id: me.id, to_id: toId, type: type === 'sticker' ? 'sticker' : 'text', text: clean,
-        audio_file: null, mime: null, duration: null, created_at: now() };
+        audio_file: null, mime: null, duration: null, created_at: now(), reply_to: replyTo || null };
       insertMsg(m);
       sendTo(toId, { type: 'message', message: msgOut(m), from: pub(me) });
+      notify(toId, 'message', `رسالة جديدة من ${me.name} 💬`, m.id);
       return json(res, 201, { message: msgOut(m) });
     }
 
@@ -884,7 +934,7 @@ async function handleApi(req, res, url) {
       if (saved.error) return json(res, 400, { error: saved.error });
       const m = { ...saved, from_id: me.id, to_id: body.toId, type: 'photo',
         text: String(body.text || '').trim().slice(0, 500), audio_file: null,
-        duration: null, created_at: now() };
+        duration: null, created_at: now(), view_once: !!body.viewOnce };
       insertMsg(m);
       sendTo(body.toId, { type: 'message', message: msgOut(m), from: pub(me) });
       return json(res, 201, { message: msgOut(m) });
@@ -894,6 +944,10 @@ async function handleApi(req, res, url) {
       const m = db.prepare('SELECT * FROM messages WHERE id=?').get(photoMatch[1]);
       if (!m || m.type !== 'photo' || (m.from_id !== me.id && m.to_id !== me.id))
         return json(res, 404, { error: 'ما كاينش' });
+      if (m.view_once && m.to_id === me.id) {
+        if (m.viewed_at) return json(res, 404, { error: 'تشافت مرة وحدة وصافي' });
+        db.prepare('UPDATE messages SET viewed_at=? WHERE id=?').run(now(), m.id);
+      }
       return servePhotoFile(res, m.photo_file, m.mime);
     }
     const msgDel = route.match(/^messages\/([\w-]+)$/);
@@ -1022,8 +1076,9 @@ async function handleApi(req, res, url) {
         file: '', mime: body.mime, duration: dur, created_at: now() };
       v.file = `video-${v.id}.${ext}`;
       fs.writeFileSync(path.join(DATA_DIR, 'videos', v.file), buf);
-      db.prepare('INSERT INTO videos VALUES (?,?,?,?,?,?,?)')
-        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at);
+      v.filter = ['warm','cool','bw','vivid'].includes(body.filter) ? body.filter : 'none';
+      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter) VALUES (?,?,?,?,?,?,?,?)')
+        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter);
       const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
         WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
       for (const f of fr) {
@@ -1061,12 +1116,16 @@ async function handleApi(req, res, url) {
     }
     const videoLike = route.match(/^videos\/([\w-]+)\/like$/);
     if (videoLike && req.method === 'POST') {
-      await readBody(req).catch(() => ({}));
+      const likeBody = await readBody(req).catch(() => ({}));
       const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoLike[1]);
       if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const reaction = ['❤️','😂','😮','😢','😡','👍'].includes(likeBody.reaction) ? likeBody.reaction : '❤️';
       const existing = db.prepare('SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?').get(v.id, me.id);
-      if (existing) db.prepare('DELETE FROM video_likes WHERE video_id=? AND user_id=?').run(v.id, me.id);
-      else db.prepare('INSERT INTO video_likes VALUES (?,?)').run(v.id, me.id);
+      if (existing && !likeBody.reaction) db.prepare('DELETE FROM video_likes WHERE video_id=? AND user_id=?').run(v.id, me.id);
+      else {
+        db.prepare('INSERT INTO video_likes(video_id,user_id,reaction) VALUES (?,?,?) ON CONFLICT(video_id,user_id) DO UPDATE SET reaction=excluded.reaction').run(v.id, me.id, reaction);
+        if (v.user_id !== me.id) notify(v.user_id, 'video-like', `${me.name} تفاعلات ${reaction} مع الفيديو ديالك 🎬`, v.id);
+      }
       return json(res, 200, { video: videoOut(v, me.id) });
     }
     const videoComments = route.match(/^videos\/([\w-]+)\/comments$/);
@@ -1087,7 +1146,8 @@ async function handleApi(req, res, url) {
       const c = { id: id(), video_id: v.id, user_id: me.id, text: clean, created_at: now() };
       db.prepare('INSERT INTO video_comments VALUES (?,?,?,?,?)')
         .run(c.id, c.video_id, c.user_id, c.text, c.created_at);
-      if (v.user_id !== me.id) sendTo(v.user_id, { type: 'video-comment', videoId: v.id, from: pub(me) });
+      if (v.user_id !== me.id) { sendTo(v.user_id, { type: 'video-comment', videoId: v.id, from: pub(me) });
+        notify(v.user_id, 'video-comment', `${me.name} علقات على الفيديو ديالك 💬`, v.id); }
       return json(res, 201, { comment: { id: c.id, user: pub(me), text: c.text, createdAt: c.created_at } });
     }
     const videoDel = route.match(/^videos\/([\w-]+)$/);
@@ -1099,6 +1159,269 @@ async function handleApi(req, res, url) {
       db.prepare('DELETE FROM video_comments WHERE video_id=?').run(v.id);
       db.prepare('DELETE FROM videos WHERE id=?').run(v.id);
       return json(res, 200, { ok: true });
+    }
+
+
+    // ---------- المنشورات 📝 + الإشعارات 🔔 + الملف + الذكريات + المناسبات ----------
+    if (route === 'posts' && req.method === 'GET') {
+      const rows = db.prepare('SELECT * FROM posts ORDER BY created_at DESC LIMIT 100').all()
+        .filter((post) => canSeePost(me, post));
+      return json(res, 200, { posts: rows.map((post) => postOut(post, me.id)) });
+    }
+    if (route === 'posts' && req.method === 'POST') {
+      const body = await readBody(req, 6 * 1024 * 1024);
+      const text = String(body.text || '').trim().slice(0, 2000);
+      let photoFile = null;
+      if (body.photoBase64) {
+        const saved = savePhotoFile('post', body.photoBase64, body.mime);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        photoFile = saved.photo_file;
+      }
+      if (!text && !photoFile) return json(res, 400, { error: 'المنشور خاوي' });
+      const post = { id: id(), user_id: me.id, text, photo_file: photoFile,
+        shared_from: null, created_at: now() };
+      db.prepare('INSERT INTO posts VALUES (?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at);
+      for (const uid of friendIds(me.id))
+        if (!isBlocked(me.id, uid)) sendTo(uid, { type: 'post-new', post: postOut(post, uid), from: pub(me) });
+      return json(res, 201, { post: postOut(post, me.id) });
+    }
+    const postPhoto = route.match(/^posts\/([\w-]+)\/photo$/);
+    if (postPhoto && req.method === 'GET') {
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postPhoto[1]);
+      if (!canSeePost(me, post) || !post.photo_file) return json(res, 404, { error: 'ما كاينش' });
+      return servePhotoFile(res, post.photo_file, 'image/jpeg');
+    }
+    const postReact = route.match(/^posts\/([\w-]+)\/react$/);
+    if (postReact && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postReact[1]);
+      if (!canSeePost(me, post)) return json(res, 404, { error: 'ما كاينش' });
+      const reaction = ['❤️','😂','😮','😢','😡','👍'].includes(body.reaction) ? body.reaction : '❤️';
+      const existing = db.prepare('SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=?').get(post.id, me.id);
+      if (existing && existing.reaction === reaction)
+        db.prepare('DELETE FROM post_reactions WHERE post_id=? AND user_id=?').run(post.id, me.id);
+      else {
+        db.prepare('INSERT INTO post_reactions VALUES (?,?,?) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=excluded.reaction')
+          .run(post.id, me.id, reaction);
+        if (post.user_id !== me.id) notify(post.user_id, 'post-like', `${me.name} تفاعلات ${reaction} مع المنشور ديالك 📝`, post.id);
+      }
+      return json(res, 200, { post: postOut(post, me.id) });
+    }
+    const postComments = route.match(/^posts\/([\w-]+)\/comments$/);
+    if (postComments && req.method === 'GET') {
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postComments[1]);
+      if (!canSeePost(me, post)) return json(res, 404, { error: 'ما كاينش' });
+      const rows = db.prepare('SELECT * FROM post_comments WHERE post_id=? ORDER BY created_at ASC LIMIT 200').all(post.id);
+      return json(res, 200, { comments: rows.map((c) => ({ id: c.id, user: pub(getUser(c.user_id)), text: c.text, createdAt: c.created_at })) });
+    }
+    if (postComments && req.method === 'POST') {
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postComments[1]);
+      if (!canSeePost(me, post)) return json(res, 404, { error: 'ما كاينش' });
+      const body = await readBody(req);
+      const clean = String(body.text || '').trim().slice(0, 500);
+      if (!clean) return json(res, 400, { error: 'التعليق خاوي' });
+      const c = { id: id(), post_id: post.id, user_id: me.id, text: clean, created_at: now() };
+      db.prepare('INSERT INTO post_comments VALUES (?,?,?,?,?)').run(c.id, c.post_id, c.user_id, c.text, c.created_at);
+      if (post.user_id !== me.id) notify(post.user_id, 'post-comment', `${me.name} علقات على المنشور ديالك 💬`, post.id);
+      return json(res, 201, { comment: { id: c.id, user: pub(me), text: c.text, createdAt: c.created_at } });
+    }
+    const postSave = route.match(/^posts\/([\w-]+)\/save$/);
+    if (postSave && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postSave[1]);
+      if (!canSeePost(me, post)) return json(res, 404, { error: 'ما كاينش' });
+      const existing = db.prepare('SELECT 1 FROM saved_posts WHERE user_id=? AND post_id=?').get(me.id, post.id);
+      if (existing) db.prepare('DELETE FROM saved_posts WHERE user_id=? AND post_id=?').run(me.id, post.id);
+      else db.prepare('INSERT INTO saved_posts VALUES (?,?,?)').run(me.id, post.id, now());
+      return json(res, 200, { post: postOut(post, me.id) });
+    }
+    const postShare = route.match(/^posts\/([\w-]+)\/share$/);
+    if (postShare && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const orig = db.prepare('SELECT * FROM posts WHERE id=?').get(postShare[1]);
+      if (!canSeePost(me, orig)) return json(res, 404, { error: 'ما كاينش' });
+      const post = { id: id(), user_id: me.id, text: orig.text, photo_file: orig.photo_file,
+        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now() };
+      db.prepare('INSERT INTO posts VALUES (?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at);
+      return json(res, 201, { post: postOut(post, me.id) });
+    }
+    const postDel = route.match(/^posts\/([\w-]+)$/);
+    if (postDel && req.method === 'DELETE') {
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postDel[1]);
+      if (!post || post.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      db.prepare('DELETE FROM post_reactions WHERE post_id=?').run(post.id);
+      db.prepare('DELETE FROM post_comments WHERE post_id=?').run(post.id);
+      db.prepare('DELETE FROM posts WHERE id=?').run(post.id);
+      return json(res, 200, { ok: true });
+    }
+    if (route === 'notifications' && req.method === 'GET') {
+      const rows = db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(me.id);
+      const unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0').get(me.id).n;
+      return json(res, 200, { unread, notifications: rows.map((n) => ({ id: n.id, type: n.type, text: n.text, refId: n.ref_id, read: !!n.is_read, createdAt: n.created_at })) });
+    }
+    if (route === 'notifications/read' && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(me.id);
+      return json(res, 200, { ok: true });
+    }
+    const profileMatch = route.match(/^profile\/([\w-]+)$/);
+    if (profileMatch && req.method === 'GET') {
+      const target = getUser(profileMatch[1]);
+      if (!target || (target.id !== me.id && (!areFriends(me.id, target.id) || isBlocked(me.id, target.id))))
+        return json(res, 404, { error: 'ما كاينش' });
+      const posts = db.prepare('SELECT * FROM posts WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(target.id);
+      const videos = db.prepare('SELECT * FROM videos WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(target.id);
+      const highlights = db.prepare('SELECT * FROM highlights WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(target.id);
+      return json(res, 200, { user: pub(target), friendsCount: friendIds(target.id).length,
+        posts: posts.map((post) => postOut(post, me.id)),
+        videos: videos.map((v) => videoOut(v, me.id)),
+        highlights: highlights.map((h) => ({ id: h.id, type: h.type, text: h.text, createdAt: h.created_at,
+          photoUrl: h.type === 'photo' ? `/api/highlights/${h.id}/photo` : null,
+          audioUrl: h.type === 'voice' ? `/api/highlights/${h.id}/audio` : null })) });
+    }
+    const hlFile = route.match(/^highlights\/([\w-]+)\/(photo|audio)$/);
+    if (hlFile && req.method === 'GET') {
+      const h = db.prepare('SELECT * FROM highlights WHERE id=?').get(hlFile[1]);
+      if (!h || (h.user_id !== me.id && (!areFriends(me.id, h.user_id) || isBlocked(me.id, h.user_id))))
+        return json(res, 404, { error: 'ما كاينش' });
+      const fname = hlFile[2] === 'photo' ? h.photo_file : h.audio_file;
+      if (!fname) return json(res, 404, { error: 'ما كاينش' });
+      const file = path.join(DATA_DIR, hlFile[2] === 'photo' ? 'photos' : 'audio', path.basename(fname));
+      if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+      res.writeHead(200, { 'Content-Type': hlFile[2] === 'photo' ? 'image/jpeg' : 'audio/webm', 'Cache-Control': 'private, no-store' });
+      return res.end(fs.readFileSync(file));
+    }
+    const hlAdd = route.match(/^statuses\/([\w-]+)\/highlight$/);
+    if (hlAdd && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const st = db.prepare('SELECT * FROM statuses WHERE id=?').get(hlAdd[1]);
+      if (!st || st.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      const h = { id: id(), user_id: me.id, type: st.type, text: st.text,
+        audio_file: st.audio_file, photo_file: st.photo_file, created_at: now() };
+      db.prepare('INSERT INTO highlights VALUES (?,?,?,?,?,?,?)')
+        .run(h.id, h.user_id, h.type, h.text, h.audio_file, h.photo_file, h.created_at);
+      return json(res, 201, { ok: true, highlightId: h.id });
+    }
+    if (route === 'saved-videos' && req.method === 'GET') {
+      const rows = db.prepare(`SELECT v.* FROM saved_videos sv JOIN videos v ON v.id=sv.video_id
+        WHERE sv.user_id=? ORDER BY sv.created_at DESC LIMIT 100`).all(me.id)
+        .filter((v) => canSeeVideo(me, v));
+      return json(res, 200, { videos: rows.map((v) => videoOut(v, me.id)) });
+    }
+    const videoSave = route.match(/^videos\/([\w-]+)\/save$/);
+    if (videoSave && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoSave[1]);
+      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const existing = db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(me.id, v.id);
+      if (existing) db.prepare('DELETE FROM saved_videos WHERE user_id=? AND video_id=?').run(me.id, v.id);
+      else db.prepare('INSERT INTO saved_videos VALUES (?,?,?)').run(me.id, v.id, now());
+      return json(res, 200, { video: videoOut(v, me.id) });
+    }
+    if (route === 'memories' && req.method === 'GET') {
+      const dayMs = 24 * 3600e3, today = new Date();
+      const sameDay = (ts) => { const d = new Date(ts);
+        return d.getDate() === today.getDate() && d.getMonth() === today.getMonth() && ts < now() - dayMs; };
+      let posts = db.prepare('SELECT * FROM posts WHERE user_id=? ORDER BY created_at DESC').all(me.id).filter((x) => sameDay(x.created_at));
+      let videos = db.prepare('SELECT * FROM videos WHERE user_id=? ORDER BY created_at DESC').all(me.id).filter((x) => sameDay(x.created_at));
+      let exact = posts.length + videos.length > 0;
+      if (!exact) {
+        posts = db.prepare('SELECT * FROM posts WHERE user_id=? AND created_at<? ORDER BY created_at DESC LIMIT 5').all(me.id, now() - dayMs);
+        videos = db.prepare('SELECT * FROM videos WHERE user_id=? AND created_at<? ORDER BY created_at DESC LIMIT 5').all(me.id, now() - dayMs);
+      }
+      return json(res, 200, { exact, posts: posts.map((post) => postOut(post, me.id)),
+        videos: videos.map((v) => videoOut(v, me.id)) });
+    }
+    if (route === 'events' && req.method === 'GET') {
+      const rows = db.prepare(`SELECT e.* FROM events e LEFT JOIN event_invites ei ON ei.event_id=e.id AND ei.user_id=?
+        WHERE e.owner_id=? OR ei.user_id IS NOT NULL ORDER BY e.at ASC LIMIT 100`).all(me.id, me.id);
+      return json(res, 200, { events: rows.map((e) => ({ id: e.id, title: e.title, at: e.at,
+        owner: pub(getUser(e.owner_id)),
+        invites: db.prepare('SELECT user_id,rsvp FROM event_invites WHERE event_id=?').all(e.id)
+          .map((r) => ({ user: pub(getUser(r.user_id)), rsvp: r.rsvp })) })) });
+    }
+    if (route === 'events' && req.method === 'POST') {
+      const body = await readBody(req);
+      const title = String(body.title || '').trim().slice(0, 120);
+      const at = Number(body.at);
+      if (!title || !at) return json(res, 400, { error: 'خاص عنوان المناسبة والوقت' });
+      const inviteIds = [...new Set((body.inviteIds || []).map(String))]
+        .filter((uid) => uid !== me.id && areFriends(me.id, uid) && !isBlocked(me.id, uid));
+      const e = { id: id(), owner_id: me.id, title, at, created_at: now() };
+      db.prepare('INSERT INTO events VALUES (?,?,?,?,?)').run(e.id, e.owner_id, e.title, e.at, e.created_at);
+      const ins = db.prepare('INSERT INTO event_invites VALUES (?,?,?)');
+      for (const uid of inviteIds) { ins.run(e.id, uid, '');
+        notify(uid, 'event', `${me.name} عيطات ليك لمناسبة: ${title} 🎉`, e.id); }
+      return json(res, 201, { event: { id: e.id, title, at } });
+    }
+    const eventRsvp = route.match(/^events\/([\w-]+)\/rsvp$/);
+    if (eventRsvp && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const rsvp = body.rsvp === 'yes' ? 'yes' : 'no';
+      const r = db.prepare('UPDATE event_invites SET rsvp=? WHERE event_id=? AND user_id=?')
+        .run(rsvp, eventRsvp[1], me.id);
+      if (!r.changes) return json(res, 404, { error: 'ما كاينش' });
+      return json(res, 200, { ok: true, rsvp });
+    }
+    if (route === 'close-friends' && req.method === 'GET') {
+      const ids = db.prepare('SELECT friend_id FROM close_friends WHERE user_id=?').all(me.id).map((r) => r.friend_id);
+      return json(res, 200, { closeFriends: ids });
+    }
+    if (route === 'close-friends' && req.method === 'POST') {
+      const body = await readBody(req);
+      const fid = String(body.friendId || '');
+      if (!areFriends(me.id, fid)) return json(res, 403, { error: 'خاص يكون صديق' });
+      const existing = db.prepare('SELECT 1 FROM close_friends WHERE user_id=? AND friend_id=?').get(me.id, fid);
+      if (existing) db.prepare('DELETE FROM close_friends WHERE user_id=? AND friend_id=?').run(me.id, fid);
+      else db.prepare('INSERT INTO close_friends VALUES (?,?)').run(me.id, fid);
+      return json(res, 200, { ok: true, close: !existing });
+    }
+    const followMatch = route.match(/^follow\/([\w-]+)$/);
+    if (followMatch && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const fid = followMatch[1];
+      if (!areFriends(me.id, fid) || isBlocked(me.id, fid)) return json(res, 403, { error: 'خاص يكون صديق' });
+      const existing = db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(me.id, fid);
+      if (existing) db.prepare('DELETE FROM follows WHERE user_id=? AND follow_id=?').run(me.id, fid);
+      else db.prepare('INSERT INTO follows VALUES (?,?)').run(me.id, fid);
+      return json(res, 200, { ok: true, following: !existing });
+    }
+    const msgReact = route.match(/^messages\/([\w-]+)\/react$/);
+    if (msgReact && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const m = db.prepare('SELECT * FROM messages WHERE id=?').get(msgReact[1]);
+      if (!m || (m.from_id !== me.id && m.to_id !== me.id)) return json(res, 404, { error: 'ما كاينش' });
+      const reaction = ['❤️','😂','😮','😢','👍'].includes(body.reaction) ? body.reaction : '❤️';
+      const existing = db.prepare('SELECT reaction FROM message_reactions WHERE message_id=? AND user_id=?').get(m.id, me.id);
+      if (existing && existing.reaction === reaction)
+        db.prepare('DELETE FROM message_reactions WHERE message_id=? AND user_id=?').run(m.id, me.id);
+      else db.prepare('INSERT INTO message_reactions VALUES (?,?,?) ON CONFLICT(message_id,user_id) DO UPDATE SET reaction=excluded.reaction')
+        .run(m.id, me.id, reaction);
+      const other = m.from_id === me.id ? m.to_id : m.from_id;
+      sendTo(other, { type: 'message-reaction', messageId: m.id, reaction, from: pub(me) });
+      return json(res, 200, { message: msgOut(db.prepare('SELECT * FROM messages WHERE id=?').get(m.id)) });
+    }
+    const chatSet = route.match(/^chat-settings\/([\w-]+)$/);
+    if (chatSet && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const otherId = chatSet[1];
+      if (!areFriends(me.id, otherId)) return json(res, 403, { error: 'خاصكم تكونو أصدقاء' });
+      const ms = [0, 3600e3, 24 * 3600e3, 7 * 24 * 3600e3].includes(Number(body.disappearMs)) ? Number(body.disappearMs) : 0;
+      const pair = [me.id, otherId].sort().join(':');
+      db.prepare('INSERT INTO chat_settings VALUES (?,?) ON CONFLICT(pair_key) DO UPDATE SET disappear_ms=excluded.disappear_ms')
+        .run(pair, ms);
+      return json(res, 200, { ok: true, disappearMs: ms });
+    }
+    if (route === 'hashtags' && req.method === 'GET') {
+      const counts = new Map();
+      for (const v of db.prepare('SELECT * FROM videos ORDER BY created_at DESC LIMIT 200').all()
+        .filter((x) => canSeeVideo(me, x)))
+        for (const tag of (v.caption.match(/#[^\s#]+/g) || []))
+          counts.set(tag, (counts.get(tag) || 0) + 1);
+      const tags = [...counts.entries()].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n).slice(0, 20);
+      return json(res, 200, { tags });
     }
 
     // ---------- الرسائل المجدولة ⏰ ----------
@@ -1159,12 +1482,19 @@ async function handleApi(req, res, url) {
   }
 }
 function insertMsg(m) {
+  const pair = [m.from_id, m.to_id].sort().join(':');
+  const cs = db.prepare('SELECT disappear_ms FROM chat_settings WHERE pair_key=?').get(pair);
+  const exp = cs && cs.disappear_ms ? m.created_at + cs.disappear_ms : null;
   db.prepare(`INSERT INTO messages
-    (id,from_id,to_id,type,text,audio_file,mime,duration,created_at,photo_file) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-    .run(m.id, m.from_id, m.to_id, m.type, m.text, m.audio_file, m.mime, m.duration, m.created_at, m.photo_file || null);
+    (id,from_id,to_id,type,text,audio_file,mime,duration,created_at,photo_file,reply_to,expires_at,view_once)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(m.id, m.from_id, m.to_id, m.type, m.text, m.audio_file, m.mime, m.duration, m.created_at,
+      m.photo_file || null, m.reply_to || null, exp, m.view_once ? 1 : 0);
 }
 function msgOut(m) {
   return { id: m.id, fromId: m.from_id, toId: m.to_id, type: m.type, text: m.text,
+    replyTo: m.reply_to || null, viewOnce: !!m.view_once, viewed: !!m.viewed_at,
+    reactions: db.prepare('SELECT reaction,user_id AS userId FROM message_reactions WHERE message_id=?').all(m.id),
     duration: m.duration, createdAt: m.created_at,
     audioUrl: m.type === 'voice' ? `/api/audio/${m.id}` : null,
     photoUrl: m.type === 'photo' ? `/api/photo/${m.id}` : null };
@@ -1184,10 +1514,12 @@ wss.on('connection', (ws, req) => {
   if (!sockets.has(me.id)) sockets.set(me.id, new Set());
   sockets.get(me.id).add(ws);
   ws.send(JSON.stringify({ type: 'connected', user: pub(me) }));
+  db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(now(), me.id);
   broadcastPresence(me.id);
   const ping = setInterval(() => { if (ws.readyState === 1) ws.ping(); }, 30000);
   ws.on('close', () => {
     clearInterval(ping);
+    db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(now(), me.id);
     sockets.get(me.id)?.delete(ws);
     if (sockets.get(me.id)?.size === 0) sockets.delete(me.id);
     broadcastPresence(me.id);
@@ -1195,10 +1527,12 @@ wss.on('connection', (ws, req) => {
   ws.on('message', (raw) => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     const { type, toId } = msg || {};
-    if (!['ring', 'ring-answer', 'ring-decline', 'ring-cancel'].includes(type) || !toId) return;
+    if (!['ring', 'ring-answer', 'ring-decline', 'ring-cancel', 'typing',
+      'call-offer', 'call-answer', 'call-ice', 'call-end', 'call-reject'].includes(type) || !toId) return;
     if (!areFriends(me.id, toId) || isBlocked(me.id, toId))
       return ws.send(JSON.stringify({ type: 'ring-error', error: 'خاصكم تكونو أصدقاء' }));
-    const delivered = sendTo(toId, { type, from: pub(me), at: now() });
+    const delivered = sendTo(toId, { type, from: pub(me), at: now(),
+      sdp: msg.sdp || null, candidate: msg.candidate || null, video: !!msg.video });
     if (type === 'ring')
       ws.send(JSON.stringify({ type: 'ring-status', toId, delivered }));
   });

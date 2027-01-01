@@ -84,10 +84,11 @@ function friendRow(f, withActions = true) {
   return `<div class="friend-row">
     ${avatarHtml(u)}
     <div class="friend-info"><div>${esc(u.name)}</div>
-    <div class="${f.online ? 'online' : 'offline'}">${f.online ? '🟢 متصل الآن' : 'غير متصل'}</div></div>
+    <div class="${f.online ? 'online' : 'offline'}">${f.online ? '🟢 متصل الآن' : (u.lastSeen ? 'آخر ظهور ' + new Date(u.lastSeen).toLocaleString('ar-MA') : 'غير متصل')}</div></div>
     ${withActions ? `<button class="btn ring-btn" data-ring="${u.id}">📞 صوني</button>
     <button class="btn" data-chat="${u.id}">💬 محادثة</button>
-    <button class="btn" data-talk="${u.id}">🎙️ صوت</button>` : ''}
+    <button class="btn" data-talk="${u.id}">🎙️ صوت</button>
+    <button class="btn" data-profile="${u.id}">👤 الملف</button>` : ''}
   </div>`;
 }
 function renderAll() {
@@ -156,16 +157,19 @@ function msgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const fromName = m.fromId === me.id ? 'أنا' : (chatFriend ? chatFriend.name : '');
   const delBtn = m.fromId === me.id ? `<button class="del-btn" title="حذف للجميع" data-delkind="chat" data-delid="${m.id}">🗑️</button>` : '';
+  const extraBtns = `<button class="msg-act" title="تفاعل" data-msgreact="${m.id}">❤️</button><button class="msg-act" title="رد" data-msgquote="${m.id}" data-quotetext="${esc(m.text || '')}">↩️</button><button class="msg-act" title="حوّل" data-msgforward="${m.id}" data-forwardtext="${esc(m.text || '')}" data-forwardtype="${m.type}">↗️</button>`;
+  const reacts = m.reactions && m.reactions.length ? `<span class="msg-reactions">${m.reactions.map((r) => esc(r.reaction)).join('')}</span>` : '';
+  const quote = m.replyTo ? '<div class="quote">↩️ رد على رسالة</div>' : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-mid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${m.viewOnce ? '👁️ صورة مرة وحدة. ' : ''}${esc(m.text || '')}</span>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${extraBtns}${delBtn}${reacts}<span class="time">${time}</span></div>`;
   if (m.type === 'sticker')
     return `<div class="bubble sticker-bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'msg:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
   const inner = m.type === 'voice'
     ? `<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, fromName, 'msg:' + m.id)}${delBtn}`
     : `<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${delBtn}`;
-  return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${inner}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${quote}${inner}<span class="time">${time}</span></div>`;
 }
 function appendMessage(m) {
   if (!chatFriend || (m.fromId !== chatFriend.id && m.toId !== chatFriend.id)) return;
@@ -182,7 +186,8 @@ async function sendText() {
   if (!text || !chatFriend) return;
   try {
     const { message } = await api('/api/messages', { method:'POST',
-      body: JSON.stringify({ toId: chatFriend.id, text }) });
+      body: JSON.stringify({ toId: chatFriend.id, text, replyTo: window.quoteMsgId || null }) });
+    window.quoteMsgId = null; const qb = $('#quoteBar'); if (qb) qb.classList.add('hidden');
     $('#msgInput').value = ''; appendMessage(message);
   } catch (e) { toast(e.message); }
 }
@@ -422,6 +427,7 @@ function connectWs() {
     else if (m.type === 'ring-cancel') { hideRing(); toast('قطع التصوينة'); }
     else if (m.type === 'ring-status' && !m.delivered) toast('صاحبك ما حالش التطبيق دابا، التصوينة ما وصلاتوش');
     else if (m.type === 'ring-error') { hideRing(); toast(m.error); }
+    else if (window.onExtraWs) window.onExtraWs(m);
   };
 }
 
@@ -744,6 +750,9 @@ const ASSISTANTS = [
   { id:'story', name:'الحكواتية', icon:'📖', desc:'كتعاود ليك قصص وحكايات' },
   { id:'translator', name:'المترجمة', icon:'🌍', desc:'ترجمة عربي، فرنسي، إنجليزي' },
   { id:'health', name:'مساعدة الصحة', icon:'🩺', desc:'معلومات صحية عامة فقط' },
+  { id:'news', name:'مساعدة الأخبار', icon:'📰', desc:'أخبار المغرب من مصادر موثوقة' },
+  { id:'quran', name:'مساعدة القرآن والأذكار', icon:'📿', desc:'قرآن وأذكار من مصادر موثوقة' },
+  { id:'writer', name:'كاتبة المنشورات', icon:'✍️', desc:'منشورات وعناوين فيديو' },
   { id:'chef', name:'الشيف', icon:'👩‍🍳', desc:'وصفات وأفكار للطبخ' },
 ];
 let currentAssistant = null, assistantPoll = null, assistantSeenVoices = null;
@@ -991,7 +1000,7 @@ function viewStatuses(userId) {
       body += `<img src="${st.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة الحالة">`;
     if (st.type === 'voice')
       body += `<audio controls src="${st.audioUrl}?token=${encodeURIComponent(token)}"></audio>`;
-    const del = userId === me.id ? `<button class="btn small danger" data-statusdel="${st.id}">حذف</button>` : '';
+    const del = userId === me.id ? `<button class="btn small" data-statushl="${st.id}">⭐ أبرز الحالات</button><button class="btn small danger" data-statusdel="${st.id}">حذف</button>` : '';
     return `<div class="fav-row"><div class="fav-body">${body}<div class="offline">${when}</div></div>${del}</div>`;
   }).join('') + '<button class="btn small" id="statusViewerClose">سد</button>';
   $('#statusViewerClose').addEventListener('click', () => viewer.classList.add('hidden'));
@@ -1006,6 +1015,7 @@ function viewStatuses(userId) {
 }
 async function postStatus(payload, label) {
   try {
+    payload.audience = ($('#statusAudience') || {}).value || 'friends';
     await api('/api/statuses', { method:'POST', body: JSON.stringify(payload) });
     toast('تنشرات الحالة 🌅'); guideSpeak('تنشرات حالتك', true);
     loadStatuses();
@@ -1210,7 +1220,7 @@ async function sendPhoto(context, file) {
     const payload = { photoBase64: dataUrl.split(',')[1], mime: 'image/jpeg', text: '' };
     if (context === 'chat') {
       if (!chatFriend) return toast('ختار صديق أولاً');
-      const { message } = await api('/api/photo', { method:'POST', body: JSON.stringify({ toId: chatFriend.id, ...payload }) });
+      const { message } = await api('/api/photo', { method:'POST', body: JSON.stringify({ toId: chatFriend.id, ...payload, viewOnce: !!window.viewOncePhoto }) });
       appendMessage(message);
     } else if (context === 'private') {
       await privateApi('/api/private/photo', { method:'POST', body: JSON.stringify(payload) });
@@ -1358,7 +1368,7 @@ async function loadVideos() {
     const feed = $('#videoFeed');
     feed.innerHTML = videos.length ? videos.map((v) => `
       <article class="reel" data-vid="${v.id}">
-        <video src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
+        <video class="vfilter-${v.filter || 'none'}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
         <div class="reel-info">
           <div class="friend-row" style="border:none;padding:0">
             ${avatarHtml(v.user)}
@@ -1371,6 +1381,10 @@ async function loadVideos() {
             <button data-vlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}">❤️ ${v.likes}</button>
             <button data-vcomments="${v.id}">💬 ${v.comments}</button>
             <button data-vshare="${v.id}">↗️ بارطاجي</button>
+            <button data-vsave="${v.id}">${v.saved ? '🔖 محفوظ' : '🔖 حفظ'}</button>
+            <button data-vreact="${v.id}">😂 تفاعل</button>
+            ${v.user.id !== me.id ? `<button data-vfollow="${v.user.id}">${v.following ? '✅ كتتبعيه' : '➕ تبعي'}</button>
+            <button data-vprofile="${v.user.id}">👤 الملف</button>` : ''}
             ${v.user.id === me.id ? `<button data-vdel="${v.id}">🗑️ حذف</button>` : ''}
           </div>
           <div class="reel-comments hidden" id="vcomments-${v.id}"></div>
@@ -1470,7 +1484,7 @@ $('#videoUploadInput').addEventListener('change', async (e) => {
     if (duration && duration > 185) return toast('الفيديو طويل بزاف، أقصى حد 3 دقائق');
     await api('/api/videos', { method:'POST', body: JSON.stringify({
       videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4',
-      duration, caption: $('#videoCaptionInput').value.trim() }) });
+      duration, caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none' }) });
     $('#videoCaptionInput').value = '';
     toast('تنشر الفيديو 🎬'); guideSpeak('تنشر الفيديو ديالك', true);
     loadVideos();

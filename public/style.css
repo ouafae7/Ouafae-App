@@ -211,3 +211,19 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
   border-radius:16px;padding:14px;margin-bottom:10px;background:var(--card)}
 .external-video-card .ext-icon{font-size:2.2rem}
 .external-video-card a{font-weight:900;color:#c62828}
+.badge{background:#c62828;color:#fff;border-radius:999px;padding:0 .45em;font-size:.8em}
+.post{border-top:2px solid rgba(198,40,40,.15);padding:.7rem 0}
+.post-photo{width:100%;border-radius:14px;margin:.4rem 0}
+.unread{background:rgba(255,205,210,.35);border-radius:12px}
+.profile-head{display:flex;gap:1rem;align-items:center}
+.profile-head .avatar{width:72px;height:72px;font-size:2rem}
+.hashtags-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}
+.msg-act{background:none;border:none;cursor:pointer;font-size:1rem;padding:.1rem}
+.msg-reactions{display:block;font-size:1.1rem}
+.quote{background:rgba(198,40,40,.12);border-radius:8px;padding:.2rem .5rem;font-size:.85em}
+.vfilter-warm{filter:sepia(.45) saturate(1.4) hue-rotate(-10deg)}
+.vfilter-cool{filter:saturate(1.2) hue-rotate(25deg) brightness(1.05)}
+.vfilter-bw{filter:grayscale(1) contrast(1.1)}
+.vfilter-vivid{filter:saturate(1.9) contrast(1.15)}
+#callOverlay video{width:100%;max-height:45vh;border-radius:14px;background:#300}
+#localVideo{max-height:18vh}

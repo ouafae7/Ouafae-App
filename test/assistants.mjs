@@ -23,7 +23,7 @@ check('profiles', !!wafaa.token && !!friend.token);
 
 // لائحة المساعدين: بلا Muse (هي بالكود السري بوحدها)
 const list = await api('/api/assistants', { token: wafaa.token });
-check('assistants list without muse', list.status === 200 && list.data.assistants.length === 5
+check('assistants list without muse', list.status === 200 && list.data.assistants.length === 8
   && !list.data.assistants.some((a) => a.id === 'muse'));
 check('assistants list anon 401', (await api('/api/assistants', {})).status === 401);
 check('unknown assistant 404',
