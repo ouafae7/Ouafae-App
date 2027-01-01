@@ -1,4 +1,4 @@
-const CACHE = 'wafaa-v2';
+const CACHE = 'wafaa-v3';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'])));
   self.skipWaiting();

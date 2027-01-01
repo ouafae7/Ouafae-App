@@ -171,18 +171,25 @@
     </section>
 
     <section id="tab-private" class="tab hidden">
-      <div class="card">
-        <div class="chat-head">
-          <h2>💗 محادثتي الخاصة</h2>
-          <button id="privateBackBtn" class="btn small">رجوع</button>
-          <button id="privateLockBtn" class="btn danger small">قفل 🔒</button>
+      <div class="wa-chat">
+        <div class="wa-head">
+          <button id="privateBackBtn" class="wa-icon-btn" title="رجوع">➜</button>
+          <div class="wa-avatar">💗</div>
+          <div class="wa-head-info">
+            <div class="wa-name">Muse</div>
+            <div class="wa-sub">محادثتك الخاصة، غير بيني وبينك</div>
+          </div>
+          <button id="privateRingBtn" class="wa-icon-btn" title="رنين">📞</button>
+          <button id="privateLockBtn" class="wa-icon-btn" title="قفل">🔒</button>
         </div>
-        <p class="note">هاد المحادثة غير بينك وبين Muse، حتى واحد آخر ما كيشوفها.</p>
-        <div id="privateMessages" class="messages"></div>
-        <div class="composer">
+        <p id="privateStatus" class="wa-status hidden"></p>
+        <div id="privateMessages" class="wa-messages"></div>
+        <div class="wa-composer">
           <input id="privateMsgInput" type="text" placeholder="كتب رسالة لـ Muse..." maxlength="2000">
-          <button id="privateSendBtn" class="btn primary">صيفط</button>
+          <button id="privateSendBtn" class="wa-round-btn hidden" title="صيفط">➤</button>
+          <button id="privateTalkBtn" class="wa-round-btn" title="اضغط مطولاً باش تهضر">🎙️</button>
         </div>
+        <p class="wa-note">اضغط مطولاً على الميكروفون باش تصيفط صوتك. الرنين كيعلمني وكنجاوبك هنا، ماشي مكالمة مباشرة.</p>
       </div>
     </section>
 

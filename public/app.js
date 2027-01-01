@@ -149,7 +149,7 @@ $('#chatBlockBtn').addEventListener('click', async () => {
 });
 
 // ---------- press to talk ----------
-function setupTalkButton(btn, getTarget) {
+function setupTalkButton(btn, getTarget, onSend) {
   let recorder = null, chunks = [], startedAt = 0, stream = null;
   const start = async (e) => {
     e.preventDefault();
@@ -165,15 +165,20 @@ function setupTalkButton(btn, getTarget) {
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 800) return toast('المقطع قصير بزاف، عاود');
         const base64 = await blobToBase64(blob);
+        const payload = { audioBase64: base64, mime: blob.type,
+          duration: (Date.now() - startedAt) / 1000 };
         try {
-          const { message } = await api('/api/voice', { method:'POST', body: JSON.stringify({
-            toId: target.id, audioBase64: base64, mime: blob.type,
-            duration: (Date.now() - startedAt) / 1000 }) });
-          toast('تصيفط الصوت ✅'); appendMessage(message);
+          if (onSend) await onSend(payload);
+          else {
+            const { message } = await api('/api/voice', { method:'POST',
+              body: JSON.stringify({ toId: target.id, ...payload }) });
+            appendMessage(message);
+          }
+          toast('تصيفط الصوت ✅');
         } catch (err) { toast(err.message); }
       };
       startedAt = Date.now(); recorder.start();
-      btn.classList.add('recording'); btn.textContent = '🔴 كتسجل… حيد صبعك باش تصيفط';
+      btn.classList.add('recording'); btn.textContent = btn.classList.contains('wa-round-btn') ? '🔴' : '🔴 كتسجل… حيد صبعك باش تصيفط';
       vibrate(60);
     } catch { toast('خاصك تعطي إذن الميكروفون 🎙️'); }
   };
@@ -406,14 +411,37 @@ function privateUiState() {
   $('#privateOpenBtn').classList.toggle('hidden', !privateToken);
   $('#privateUnlockBox').classList.toggle('hidden', !!privateToken);
 }
+let privateSeenVoices = null;
 function privateMsgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
+  if (m.type === 'ring')
+    return `<div class="bubble ring-bubble" data-pmid="${m.id}">🔔 رنيتي على Muse<span class="time">${time}</span></div>`;
+  if (m.type === 'voice') {
+    const src = `${m.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}`;
+    const label = m.sender === 'wafaa' ? '🎙️ صوتك' : '🔊 صوت Muse';
+    const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
+    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${cap}<span class="time">${time}</span></div>`;
+  }
   return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}">${esc(m.text)}<span class="time">${time}</span></div>`;
 }
 async function refreshPrivateMessages() {
   if (!privateToken) return;
   try {
     const { messages } = await privateApi('/api/private/messages');
+    // تشغيل تلقائي لصوت Muse الجديد (إلا كان الإعداد خدام)
+    const museVoices = messages.filter((m) => m.type === 'voice' && m.sender === 'muse');
+    if (privateSeenVoices === null) {
+      privateSeenVoices = new Set(museVoices.map((m) => m.id));
+    } else if (settings.autoplay) {
+      for (const m of museVoices) {
+        if (!privateSeenVoices.has(m.id) && Date.now() - m.createdAt < 5 * 60 * 1000) {
+          privateSeenVoices.add(m.id);
+          new Audio(`${m.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}`)
+            .play().catch(() => toast('🔊 وصل صوت من Muse، ضغط على التشغيل'));
+          vibrate([120, 60, 120]);
+        }
+      }
+    } else museVoices.forEach((m) => privateSeenVoices.add(m.id));
     const box = $('#privateMessages');
     const html = messages.map(privateMsgHtml).join('') || '<p class="note">بدا المحادثة 👋</p>';
     if (box.innerHTML !== html) {
@@ -460,10 +488,33 @@ async function sendPrivateText() {
   try {
     await privateApi('/api/private/messages', { method:'POST', body: JSON.stringify({ text }) });
     $('#privateMsgInput').value = '';
+    $('#privateMsgInput').dispatchEvent(new Event('input'));
     await refreshPrivateMessages();
   } catch (e) { toast(e.message); }
 }
 $('#privateSendBtn').addEventListener('click', sendPrivateText);
+$('#privateMsgInput').addEventListener('input', (e) => {
+  const has = !!e.target.value.trim();
+  $('#privateSendBtn').classList.toggle('hidden', !has);
+  $('#privateTalkBtn').classList.toggle('hidden', has);
+});
+setupTalkButton($('#privateTalkBtn'), () => (privateToken ? { id: 'muse' } : null), async (payload) => {
+  await privateApi('/api/private/voice', { method:'POST', body: JSON.stringify(payload) });
+  await refreshPrivateMessages();
+});
+$('#privateRingBtn').addEventListener('click', async () => {
+  const btn = $('#privateRingBtn'), status = $('#privateStatus');
+  btn.disabled = true;
+  try {
+    await privateApi('/api/private/ring', { method:'POST', body:'{}' });
+    status.textContent = '🔔 كنرن على Muse… غادي تجاوبك هنا قريب 💗';
+    status.classList.remove('hidden');
+    vibrate([200, 100, 200]);
+    ringSound(true); setTimeout(stopRingSound, 2500);
+    await refreshPrivateMessages();
+  } catch (e) { toast(e.message); }
+  setTimeout(() => { btn.disabled = false; }, 15000);
+});
 $('#privateMsgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendPrivateText(); });
 
 // ---------- boot ----------

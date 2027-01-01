@@ -36,6 +36,14 @@ CREATE TABLE IF NOT EXISTS private_sessions(
   token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
   created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
 `);
+// ترحيل آمن لقاعدة موجودة: أعمدة الصوت والرنين في المحادثة الخاصة
+{
+  const cols = db.prepare('PRAGMA table_info(private_messages)').all().map((c) => c.name);
+  if (!cols.includes('type')) db.exec("ALTER TABLE private_messages ADD COLUMN type TEXT NOT NULL DEFAULT 'text'");
+  if (!cols.includes('audio_file')) db.exec('ALTER TABLE private_messages ADD COLUMN audio_file TEXT');
+  if (!cols.includes('mime')) db.exec('ALTER TABLE private_messages ADD COLUMN mime TEXT');
+  if (!cols.includes('duration')) db.exec('ALTER TABLE private_messages ADD COLUMN duration REAL');
+}
 
 const id = () => crypto.randomUUID();
 const now = () => Date.now();
@@ -50,9 +58,49 @@ const safeEqHex = (a, b) => {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 };
 const normPrivateCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const privateMsgOut = (m) => ({ id: m.id, sender: m.sender, text: m.text, createdAt: m.created_at });
+const privateMsgOut = (m) => ({ id: m.id, sender: m.sender, type: m.type || 'text',
+  text: m.text, duration: m.duration ?? null, createdAt: m.created_at,
+  audioUrl: (m.type === 'voice' && m.audio_file) ? `/api/private/audio/${m.id}` : null });
+function insertPrivate(m) {
+  db.prepare(`INSERT INTO private_messages
+    (id,sender,text,answered,created_at,type,audio_file,mime,duration) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(m.id, m.sender, m.text || '', m.answered, m.created_at, m.type || 'text',
+      m.audio_file || null, m.mime || null, m.duration ?? null);
+}
+function markPrivateAnswered(answerIds) {
+  if (Array.isArray(answerIds)) {
+    const upd = db.prepare("UPDATE private_messages SET answered=1 WHERE id=? AND sender='wafaa'");
+    for (const aid of answerIds) upd.run(String(aid));
+  } else {
+    db.prepare("UPDATE private_messages SET answered=1 WHERE sender='wafaa' AND answered=0").run();
+  }
+}
+// حفظ مقطع صوتي خاص: حد الحجم 4MB والمدة دقيقتين
+function savePrivateAudio(audioBase64, mime, duration) {
+  const buf = Buffer.from(String(audioBase64 || ''), 'base64');
+  const dur = Number(duration) || null;
+  if (!buf.length || buf.length > 4 * 1024 * 1024) return { error: 'المقطع الصوتي خاوي ولا كبير بزاف' };
+  if (dur && dur > 125) return { error: 'المقطع طويل بزاف، أقصى حد دقيقتين' };
+  if (mime && !String(mime).startsWith('audio/')) return { error: 'هادا ماشي مقطع صوتي' };
+  const mid = id();
+  const ext = (mime || '').includes('mp4') || (mime || '').includes('m4a') ? 'm4a'
+    : (mime || '').includes('mpeg') || (mime || '').includes('mp3') ? 'mp3'
+    : (mime || '').includes('ogg') ? 'ogg' : 'webm';
+  const file = `private-${mid}.${ext}`;
+  fs.writeFileSync(path.join(DATA_DIR, 'audio', file), buf);
+  return { id: mid, audio_file: file, mime: mime || 'audio/webm', duration: dur };
+}
+function servePrivateAudio(res, mid) {
+  const m = db.prepare('SELECT * FROM private_messages WHERE id=?').get(mid);
+  if (!m || m.type !== 'voice' || !m.audio_file) return json(res, 404, { error: 'ما كاينش' });
+  const file = path.join(DATA_DIR, 'audio', path.basename(m.audio_file));
+  if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+  res.writeHead(200, { 'Content-Type': m.mime || 'audio/webm', 'Cache-Control': 'private, no-store' });
+  return res.end(fs.readFileSync(file));
+}
 function privateSession(req, me) {
-  const t = req.headers['x-private-token'] || '';
+  const t = req.headers['x-private-token']
+    || new URL(req.url, 'http://localhost').searchParams.get('ptoken') || '';
   if (!t || !me) return null;
   const row = db.prepare('SELECT * FROM private_sessions WHERE token_hash=?').get(hash(String(t)));
   if (!row || row.user_id !== me.id) return null;
@@ -186,17 +234,23 @@ async function handleApi(req, res, url) {
         const body = await readBody(req);
         const clean = String(body.text || '').trim().slice(0, 4000);
         if (!clean) return json(res, 400, { error: 'empty' });
-        const m = { id: id(), sender: 'muse', text: clean, answered: 1, created_at: now() };
-        db.prepare('INSERT INTO private_messages VALUES (?,?,?,?,?)')
-          .run(m.id, m.sender, m.text, m.answered, m.created_at);
-        if (Array.isArray(body.answerIds)) {
-          const upd = db.prepare("UPDATE private_messages SET answered=1 WHERE id=? AND sender='wafaa'");
-          for (const aid of body.answerIds) upd.run(String(aid));
-        } else {
-          db.prepare("UPDATE private_messages SET answered=1 WHERE sender='wafaa' AND answered=0").run();
-        }
+        const m = { id: id(), sender: 'muse', type: 'text', text: clean, answered: 1, created_at: now() };
+        insertPrivate(m);
+        markPrivateAnswered(body.answerIds);
         return json(res, 201, { message: privateMsgOut(m) });
       }
+      if (route === 'admin/private/reply-voice' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = savePrivateAudio(body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, sender: 'muse', type: 'voice',
+          text: String(body.text || '').trim().slice(0, 2000), answered: 1, created_at: now() };
+        insertPrivate(m);
+        markPrivateAnswered(body.answerIds);
+        return json(res, 201, { message: privateMsgOut(m) });
+      }
+      const adminAudio = route.match(/^admin\/private\/audio\/([\w-]+)$/);
+      if (adminAudio && req.method === 'GET') return servePrivateAudio(res, adminAudio[1]);
       return json(res, 404, { error: 'ما كاينش' });
     }
 
@@ -230,11 +284,30 @@ async function handleApi(req, res, url) {
         const { text } = await readBody(req);
         const clean = String(text || '').trim().slice(0, 2000);
         if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
-        const m = { id: id(), sender: 'wafaa', text: clean, answered: 0, created_at: now() };
-        db.prepare('INSERT INTO private_messages VALUES (?,?,?,?,?)')
-          .run(m.id, m.sender, m.text, m.answered, m.created_at);
+        const m = { id: id(), sender: 'wafaa', type: 'text', text: clean, answered: 0, created_at: now() };
+        insertPrivate(m);
         return json(res, 201, { message: privateMsgOut(m) });
       }
+      if (route === 'private/voice' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = savePrivateAudio(body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, sender: 'wafaa', type: 'voice', text: '', answered: 0, created_at: now() };
+        insertPrivate(m);
+        return json(res, 201, { message: privateMsgOut(m) });
+      }
+      if (route === 'private/ring' && req.method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        const recent = db.prepare(`SELECT * FROM private_messages
+          WHERE sender='wafaa' AND type='ring' AND answered=0 AND created_at>? ORDER BY created_at DESC`)
+          .get(now() - 60e3);
+        if (recent) return json(res, 200, { ok: true, already: true, message: privateMsgOut(recent) });
+        const m = { id: id(), sender: 'wafaa', type: 'ring', text: '🔔 رنين', answered: 0, created_at: now() };
+        insertPrivate(m);
+        return json(res, 201, { ok: true, message: privateMsgOut(m) });
+      }
+      const privAudio = route.match(/^private\/audio\/([\w-]+)$/);
+      if (privAudio && req.method === 'GET') return servePrivateAudio(res, privAudio[1]);
       if (route === 'private/lock' && req.method === 'POST') {
         db.prepare('DELETE FROM private_sessions WHERE token_hash=?')
           .run(hash(String(req.headers['x-private-token'] || '')));

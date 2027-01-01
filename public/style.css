@@ -84,3 +84,33 @@ h2{margin:.2em 0 .6em;font-size:1.35rem} h3{margin:1.1em 0 .4em}
 .ring-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .toast{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:80;background:var(--ink);
   color:var(--bg);padding:12px 22px;border-radius:999px;font-weight:800;max-width:92vw;text-align:center}
+
+#privateStatus{font-weight:800;color:var(--primary-dark)}
+.bubble.ring-bubble{background:var(--card);border:2px dashed var(--primary);color:var(--primary-dark);align-self:center}
+.bubble .voice-label{display:block;font-weight:800;margin-bottom:4px}
+
+/* محادثة خاصة: شكل بحال واتساب، باللون الأحمر */
+.wa-chat{border-radius:var(--radius);overflow:hidden;box-shadow:0 3px 14px rgba(142,14,74,.18);background:#f7e8e4}
+.wa-head{display:flex;align-items:center;gap:10px;background:#b71c1c;color:#fff;padding:10px 12px}
+.wa-avatar{width:46px;height:46px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex:none}
+.wa-head-info{flex:1;min-width:0}
+.wa-name{font-weight:900;font-size:1.15rem;line-height:1.2}
+.wa-sub{font-size:.82rem;opacity:.9}
+.wa-icon-btn{background:none;border:none;color:#fff;font-size:1.35rem;cursor:pointer;padding:8px;border-radius:50%}
+.wa-icon-btn:disabled{opacity:.45}
+.wa-status{margin:0;padding:8px 14px;background:#ffebee;color:#b71c1c;font-weight:800;text-align:center}
+.wa-messages{display:flex;flex-direction:column;gap:6px;min-height:46vh;max-height:56vh;overflow-y:auto;padding:14px 10px;
+  background:radial-gradient(circle at 20% 30%,rgba(183,28,28,.06) 0 26px,transparent 27px),
+             radial-gradient(circle at 80% 70%,rgba(183,28,28,.05) 0 34px,transparent 35px),#f7e8e4}
+.wa-messages .bubble{background:#fff;color:#2b2b2b;border-radius:12px;border-start-start-radius:2px;
+  box-shadow:0 1px 2px rgba(0,0,0,.14);max-width:82%}
+.wa-messages .bubble.mine{background:#ffcdd2;color:#4a0d0d;border-radius:12px;border-start-end-radius:2px}
+.wa-messages .bubble.ring-bubble{background:#fff;border:2px dashed #b71c1c;color:#b71c1c;align-self:center}
+.wa-composer{display:flex;align-items:center;gap:8px;padding:8px;background:#f7e8e4}
+.wa-composer input{flex:1;font:inherit;font-weight:700;padding:13px 18px;border:none;border-radius:999px;
+  background:#fff;color:#2b2b2b;box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0}
+.wa-round-btn{flex:none;width:54px;height:54px;border:none;border-radius:50%;background:#c62828;color:#fff;
+  font-size:1.35rem;cursor:pointer;box-shadow:0 2px 6px rgba(183,28,28,.4);touch-action:none;
+  user-select:none;-webkit-user-select:none}
+.wa-round-btn.recording{background:#7f0000;transform:scale(1.12)}
+.wa-note{margin:0;padding:0 14px 10px;color:#8d5a52;font-size:.85rem;text-align:center;background:#f7e8e4}

@@ -62,6 +62,59 @@ const history = await api('/api/private/messages', { token: wafaa.token, private
 check('history has both messages', history.data.messages.length === 2
   && history.data.messages[1].sender === 'muse');
 
+// صوت خاص: رفع، تشغيل بالجلسة فقط، الصديقة محجوبة
+const fakeAudio = Buffer.from('fake-voice-bytes-for-test').toString('base64');
+const voiceUp = await api('/api/private/voice',
+  { token: wafaa.token, privateToken: pt, body: { audioBase64: fakeAudio, mime: 'audio/webm', duration: 3 } });
+check('wafaa uploads private voice', voiceUp.status === 201 && voiceUp.data.message.type === 'voice'
+  && !!voiceUp.data.message.audioUrl);
+const voiceId = voiceUp.data.message.id;
+check('friend private voice upload 401',
+  (await api('/api/private/voice', { token: friend.token, body: { audioBase64: fakeAudio, mime: 'audio/webm' } })).status === 401);
+async function raw(path, headers = {}) {
+  const res = await fetch(BASE + path, { headers });
+  return { status: res.status, bytes: (await res.arrayBuffer()).byteLength };
+}
+const playOwn = await raw(`/api/private/audio/${voiceId}`,
+  { Authorization: 'Bearer ' + wafaa.token, 'x-private-token': pt });
+check('voice playback with private session', playOwn.status === 200 && playOwn.bytes > 0);
+const playFriend = await raw(`/api/private/audio/${voiceId}`, { Authorization: 'Bearer ' + friend.token });
+check('friend voice playback blocked, no audio', playFriend.status === 401);
+const playAnon = await raw(`/api/private/audio/${voiceId}`);
+check('anon voice playback blocked', playAnon.status === 401);
+const playStolen = await raw(`/api/private/audio/${voiceId}`,
+  { Authorization: 'Bearer ' + friend.token, 'x-private-token': pt });
+check('stolen session voice playback blocked', playStolen.status === 401);
+const adminDl = await raw(`/api/admin/private/audio/${voiceId}`, { Authorization: 'Bearer ' + ADMIN });
+check('admin downloads voice for transcription', adminDl.status === 200 && adminDl.bytes > 0);
+check('admin audio no token 401', (await raw(`/api/admin/private/audio/${voiceId}`)).status === 401);
+
+// رنين: كيوصل pending، التكرار السريع ما كيضاعفش، الصديقة محجوبة
+const ring = await api('/api/private/ring', { token: wafaa.token, privateToken: pt, body: {} });
+check('ring created', ring.status === 201 && ring.data.message.type === 'ring');
+const ring2 = await api('/api/private/ring', { token: wafaa.token, privateToken: pt, body: {} });
+check('rapid re-ring deduped', ring2.status === 200 && ring2.data.already === true);
+check('friend ring 401',
+  (await api('/api/private/ring', { token: friend.token, body: {} })).status === 401);
+const pending3 = await api('/api/admin/private/pending', { admin: ADMIN });
+check('pending has voice + ring with types', pending3.data.pending.length === 2
+  && pending3.data.pending.some((m) => m.type === 'voice' && m.audioUrl)
+  && pending3.data.pending.some((m) => m.type === 'ring'));
+
+// جواب صوتي من Muse
+const voiceReply = await api('/api/admin/private/reply-voice',
+  { admin: ADMIN, body: { audioBase64: fakeAudio, mime: 'audio/mpeg', duration: 4,
+      text: 'سلام وفاء', answerIds: pending3.data.pending.map((m) => m.id) } });
+check('admin voice reply', voiceReply.status === 201 && voiceReply.data.message.sender === 'muse'
+  && voiceReply.data.message.type === 'voice');
+check('admin voice reply wrong token 401',
+  (await api('/api/admin/private/reply-voice', { admin: 'nope', body: { audioBase64: fakeAudio, mime: 'audio/mpeg' } })).status === 401);
+const pending4 = await api('/api/admin/private/pending', { admin: ADMIN });
+check('pending cleared after voice reply', pending4.data.pending.length === 0);
+const history2 = await api('/api/private/messages', { token: wafaa.token, privateToken: pt });
+check('history includes voice/ring/muse-voice', history2.data.messages.some((m) => m.type === 'ring')
+  && history2.data.messages.filter((m) => m.type === 'voice').length === 2);
+
 // القفل كيحيد الجلسة
 await api('/api/private/lock', { token: wafaa.token, privateToken: pt, body: {} });
 const afterLock = await api('/api/private/messages', { token: wafaa.token, privateToken: pt });
