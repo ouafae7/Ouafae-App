@@ -2354,9 +2354,12 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v31';
+const APP_VERSION = 'wafaa-v32';
 const CHANGELOG = [
-  { version:'wafaa-v31', title:'الجديد ✨', items:[
+  { version:'wafaa-v32', title:'الجديد ✨', items:[
+    'حيّدنا الكتابة اللي كانت تحت الرسائل، وخلفية الرسائل ولات كتعمّر الشاشة كاملة 📱',
+  ]},
+  { version:'wafaa-v31', title:'قبل', items:[
     'ملي تصيفطي رسالة لـ Muse ولا للمساعدين، كيبان ليك مباشرة «كيكتب…» حتى يوصل الجواب، والجواب ولا أسرع ⚡',
   ]},
   { version:'wafaa-v30', title:'قبل', items:[

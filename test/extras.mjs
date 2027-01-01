@@ -37,7 +37,7 @@ check('new filter sunset', vid.status === 201 && vid.data.video.filter === 'suns
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v31', sw.includes('wafaa-v31'));
+check('sw v32', sw.includes('wafaa-v32'));
 check('voice command button', html.includes('voiceCmdBtn') && app.includes('SpeechRecognition') && app.includes('ar-MA'));
 check('prayer+adhkar', html.includes('prayerCity') && app.includes('api.aladhan.com') && app.includes('ADHKAR'));
 check('radio verified links', html.includes('https://snrtlive.ma') && html.includes('https://www.hitradio.ma'));

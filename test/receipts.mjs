@@ -21,7 +21,7 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v31', sw.includes("const CACHE = 'wafaa-v31'"));
+check('sw v32', sw.includes("const CACHE = 'wafaa-v32'"));
 check('ticks html/css/speak', app.includes('ticksHtml') && app.includes('تقرأت ✓✓ زرقاء')
   && css.includes('.ticks-read') && css.includes('#34b7f1'));
 check('presence text + online dot', app.includes('متصل الآن') && app.includes('آخر ظهور')
@@ -30,7 +30,7 @@ check('red badges on all page icons', ['whatsapp','facebook','tiktok','instagram
   .every((k) => html.includes(`data-badge="${k}"`)) && css.includes('.tab-badge') && css.includes('#e53935'));
 check('badge voice announce + clear on open', app.includes('عندك ${n} جديد') && app.includes('/api/badges/seen'));
 check('read receipts setting', html.includes('id="setReadReceipts"') && html.includes('علامات القراءة'));
-check('changelog v30 ticks+badges', app.includes("APP_VERSION = 'wafaa-v31'")
+check('changelog v30 ticks+badges', app.includes("APP_VERSION = 'wafaa-v32'")
   && app.includes('بادجات حمراء') && app.includes('علامات واتساب'));
 
 const A = (await api('/api/profile', { body: { name: 'وفاء' } })).data;

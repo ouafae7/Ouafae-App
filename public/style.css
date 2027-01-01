@@ -114,7 +114,6 @@ h2{margin:.2em 0 .6em;font-size:1.35rem} h3{margin:1.1em 0 .4em}
   font-size:1.35rem;cursor:pointer;box-shadow:0 2px 6px rgba(183,28,28,.4);touch-action:none;
   user-select:none;-webkit-user-select:none}
 .wa-round-btn.recording{background:#7f0000;transform:scale(1.12)}
-.wa-note{margin:0;padding:0 14px 10px;color:#8d5a52;font-size:.85rem;text-align:center;background:#f7e8e4}
 
 .speak-btn{background:none;border:none;cursor:pointer;font-size:.95em;padding:2px 4px;vertical-align:middle;opacity:.85}
 .speak-btn:active{transform:scale(1.2)}
@@ -140,7 +139,7 @@ body.night .wa-chat{background:#240a0e}
 body.night .wa-messages{background:#2b0d12}
 body.night .wa-messages .bubble{background:#3d151c;color:#ffe9ec}
 body.night .wa-messages .bubble.mine{background:#7f1d1d;color:#fff}
-body.night .wa-composer,body.night .wa-note{background:#240a0e;color:#d8a7ae}
+body.night .wa-composer{background:#240a0e;color:#d8a7ae}
 body.night .wa-composer input{background:#3d151c;color:#ffe9ec}
 body.night .wa-status{background:#3d151c;color:#ffb3ba}
 
@@ -422,10 +421,14 @@ body.chat-full .topbar,body.chat-full .page-pager,body.chat-full .bottomnav{disp
 body.chat-full main{max-width:none;margin:0;padding:0}
 body.chat-full #chatBox,body.chat-full #groupChatBox,body.chat-full #assistantChatBox,
 body.chat-full #tab-private .wa-chat{position:fixed;inset:0;z-index:50;margin:0;border-radius:0;
-  display:flex;flex-direction:column;background:var(--bg)}
+  height:100dvh;width:100dvw;display:flex;flex-direction:column;background:#f7e8e4}
+body.chat-full #chatBox{background:var(--bg)}
+body.chat-full .wa-messages,body.chat-full #messages{flex:1 1 auto;min-height:0;height:auto}
+body.chat-full .wa-composer{background:#f7e8e4}
+body.night.chat-full .wa-composer{background:#240a0e}
 body.chat-full #tab-private .wa-chat{background:#f7e8e4}
 body.chat-full #messages,body.chat-full .wa-messages{flex:1;min-height:0;max-height:none;overflow-y:auto}
-body.chat-full .wa-note,body.chat-full .chat-search{display:none!important}
+body.chat-full .chat-search{display:none!important}
 body.chat-full #chatBox>.note,body.chat-full #chatBox>label.field{display:none!important}
 body.chat-full #chatBox .chat-head{flex:none;background:var(--primary-dark);color:#fff;
   padding:8px 10px;flex-wrap:nowrap}

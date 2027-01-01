@@ -19,7 +19,10 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v31', sw.includes("const CACHE = 'wafaa-v31'"));
+check('sw v32', sw.includes("const CACHE = 'wafaa-v32'"));
+check('no instruction text under composer + messages fill screen', !html.includes('wa-note')
+  && !html.includes('اضغط مطولاً على الميكروفون باش تصيفط')
+  && css.includes('height:100dvh') && css.includes('body.chat-full .wa-messages'));
 check('typing indicator instant', app.includes('typingBubbleHtml') && app.includes('كيكتب') && css.includes('typing-dots'));
 check('long-press + contextmenu + menu button', app.includes('openMsgMenu')
   && app.includes('contextmenu') && app.includes('msg-menu-btn') && app.includes('550'));
@@ -50,7 +53,7 @@ check('bubble colors mine vs friend + group sender', html.includes('id="setMyBub
   && html.includes('data-friend-bubble="silver"') && css.includes('--mine-bg')
   && css.includes('--friend-bg') && css.includes('sender-colored')
   && app.includes('SENDER_COLORS') && app.includes('لون رسائلي'));
-check('changelog v30', app.includes("APP_VERSION = 'wafaa-v31'")
+check('changelog v30', app.includes("APP_VERSION = 'wafaa-v32'")
   && app.includes('اضغطي مطولاً') && app.includes('بملء الشاشة') && app.includes('ثيمات ألوان'));
 check('personalization ui', html.includes('التخصيص') && html.includes('id="setFontFamily"')
   && html.includes('id="setFontColor"') && html.includes('id="setAppBg"')
