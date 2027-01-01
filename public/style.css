@@ -497,3 +497,10 @@ body.appbg-purple{background:linear-gradient(160deg,#f3efff,#e1bee7,#ce93d8) fix
 body.appbg-beige{background:linear-gradient(160deg,#fdf6ec,#f3e5d8,#e0c9a6) fixed}
 body.appbg-night{background:linear-gradient(160deg,#241019,#12060d,#000000) fixed}
 .font-preview{font-size:1.05rem;text-align:center}
+
+body.fontcolor-silver{--ink:#546e7a} body.fontcolor-red{--ink:#c62828}
+body.fontcolor-rainbow{--ink:#6a1b9a}
+body.fontcolor-rainbow :where(h1,h2,h3,label,.msg-text,.friend-info,.wa-name,.page-title){
+  background:linear-gradient(90deg,#e53935,#fb8c00,#c9a227,#43a047,#1e88e5,#8e24aa);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+body.fontcolor-white,body.fontcolor-silver{text-shadow:0 1px 2px rgba(0,0,0,.35)}

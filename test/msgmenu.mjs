@@ -47,6 +47,9 @@ check('personalization ui', html.includes('التخصيص') && html.includes('id
 check('personalization css+js+spoken', css.includes('body.fontfam-cairo')
   && css.includes('body.fontfam-amiri') && css.includes('body.fontcolor-gold')
   && css.includes('body.appbg-rainbow') && app.includes('setPersonal')
+  && ['silver','red','rainbow','white','black'].every((k) => html.includes(`data-font-color="${k}"`))
+  && css.includes('body.fontcolor-rainbow') && css.includes('background-clip:text')
+  && app.includes('حماية القراءة')
   && app.includes('نوع الخط') && app.includes('خلفية التطبيق'));
 
 const A = (await api('/api/profile', { body: { name: 'وفاء' } })).data;

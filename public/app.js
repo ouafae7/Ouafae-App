@@ -2209,13 +2209,26 @@ if (setThemeEl) setThemeEl.addEventListener('change', () => setColorTheme(setThe
 const FONT_FAMILIES = { default:'العادة', cairo:'القاهرة', tajawal:'تجول',
   almarai:'المراعي', amiri:'أميري', naskh:'النسخ', tahoma:'تاهوما' };
 const FONT_COLORS = { default:'العادة', black:'أسود', darkred:'أحمر غامق', pink:'وردي',
-  purple:'بنفسجي', blue:'أزرق', green:'أخضر', gold:'ذهبي', white:'أبيض' };
+  purple:'بنفسجي', blue:'أزرق', green:'أخضر', gold:'ذهبي', silver:'فضي', red:'أحمر',
+  rainbow:'ألوان مختلطة', white:'أبيض' };
 const APP_BGS = { default:'العادة', gold:'ذهبية', silver:'فضية', rainbow:'ألوان مختلطة',
   pink:'وردية', blue:'زرقاء', green:'خضراء', purple:'بنفسجية', beige:'بيج', night:'ليلية' };
 function setPersonal(key, value, names, label) {
   if (!names[value]) value = 'default';
   settings[key] = value; saveSettings();
   guideSpeak(label + ': ' + names[value], true);
+  // حماية القراءة: إلا كان لون الخط ما باينش على الخلفية، كننبهو وكنزيدو ظل خفيف
+  if (key === 'fontColor' || key === 'appBg' || key === 'colorTheme') {
+    const darkBg = settings.night || settings.colorTheme === 'night'
+      || settings.appBg === 'night';
+    const lightText = ['white','silver','rainbow'].includes(settings.fontColor);
+    const darkText = ['black','darkred','purple','blue','green'].includes(settings.fontColor);
+    if ((lightText && !darkBg && settings.fontColor !== 'rainbow')
+        || (darkText && darkBg)) {
+      toast('⚠️ هاد لون الخط ما باينش مزيان على الخلفية، جرّبي لون آخر ولا بدلي الخلفية');
+      guideSpeak('انتبهي، هاد لون الخط ما باينش مزيان على الخلفية', true);
+    }
+  }
 }
 document.querySelectorAll('[data-font-family]').forEach((b) =>
   b.addEventListener('click', () => setPersonal('fontFamily', b.dataset.fontFamily, FONT_FAMILIES, 'نوع الخط')));
