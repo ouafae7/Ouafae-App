@@ -11,6 +11,8 @@ const QRCode = require('qrcode');
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'audio'), { recursive: true });
+fs.mkdirSync(path.join(DATA_DIR, 'photos'), { recursive: true });
+fs.mkdirSync(path.join(DATA_DIR, 'videos'), { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(
@@ -35,6 +37,46 @@ CREATE TABLE IF NOT EXISTS private_messages(
 CREATE TABLE IF NOT EXISTS private_sessions(
   token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
   created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS assistant_messages(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, assistant_id TEXT NOT NULL,
+  sender TEXT NOT NULL CHECK(sender IN ('user','assistant')),
+  type TEXT NOT NULL DEFAULT 'text', text TEXT NOT NULL DEFAULT '',
+  audio_file TEXT, mime TEXT, duration REAL,
+  answered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_asst_thread ON assistant_messages(user_id,assistant_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_asst_pending ON assistant_messages(answered,created_at);
+CREATE TABLE IF NOT EXISTS statuses(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, type TEXT NOT NULL,
+  text TEXT NOT NULL DEFAULT '', audio_file TEXT, photo_file TEXT,
+  mime TEXT, duration REAL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_status_user ON statuses(user_id,created_at);
+CREATE TABLE IF NOT EXISTS favorites(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, source_key TEXT NOT NULL,
+  kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', audio_url TEXT,
+  from_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
+  UNIQUE(user_id, source_key));
+CREATE TABLE IF NOT EXISTS groups(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_id TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS group_members(
+  group_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(group_id, user_id));
+CREATE TABLE IF NOT EXISTS group_messages(
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL, from_id TEXT NOT NULL,
+  type TEXT NOT NULL, text TEXT, audio_file TEXT, photo_file TEXT, mime TEXT,
+  duration REAL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_gmsg ON group_messages(group_id,created_at);
+CREATE TABLE IF NOT EXISTS scheduled_messages(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'text', text TEXT NOT NULL,
+  send_at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS videos(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '',
+  file TEXT NOT NULL, mime TEXT, duration REAL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS video_likes(
+  video_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(video_id, user_id));
+CREATE TABLE IF NOT EXISTS video_comments(
+  id TEXT PRIMARY KEY, video_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  text TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_videos_user ON videos(user_id,created_at);
 `);
 // ترحيل آمن لقاعدة موجودة: أعمدة الصوت والرنين في المحادثة الخاصة
 {
@@ -43,6 +85,12 @@ CREATE TABLE IF NOT EXISTS private_sessions(
   if (!cols.includes('audio_file')) db.exec('ALTER TABLE private_messages ADD COLUMN audio_file TEXT');
   if (!cols.includes('mime')) db.exec('ALTER TABLE private_messages ADD COLUMN mime TEXT');
   if (!cols.includes('duration')) db.exec('ALTER TABLE private_messages ADD COLUMN duration REAL');
+  const ucols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!ucols.includes('avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
+  for (const t of ['messages', 'private_messages', 'assistant_messages']) {
+    const tc = db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+    if (!tc.includes('photo_file')) db.exec(`ALTER TABLE ${t} ADD COLUMN photo_file TEXT`);
+  }
 }
 
 const id = () => crypto.randomUUID();
@@ -60,12 +108,13 @@ const safeEqHex = (a, b) => {
 const normPrivateCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const privateMsgOut = (m) => ({ id: m.id, sender: m.sender, type: m.type || 'text',
   text: m.text, duration: m.duration ?? null, createdAt: m.created_at,
-  audioUrl: (m.type === 'voice' && m.audio_file) ? `/api/private/audio/${m.id}` : null });
+  audioUrl: (m.type === 'voice' && m.audio_file) ? `/api/private/audio/${m.id}` : null,
+  photoUrl: (m.type === 'photo' && m.photo_file) ? `/api/private/photo/${m.id}` : null });
 function insertPrivate(m) {
   db.prepare(`INSERT INTO private_messages
-    (id,sender,text,answered,created_at,type,audio_file,mime,duration) VALUES (?,?,?,?,?,?,?,?,?)`)
+    (id,sender,text,answered,created_at,type,audio_file,mime,duration,photo_file) VALUES (?,?,?,?,?,?,?,?,?,?)`)
     .run(m.id, m.sender, m.text || '', m.answered, m.created_at, m.type || 'text',
-      m.audio_file || null, m.mime || null, m.duration ?? null);
+      m.audio_file || null, m.mime || null, m.duration ?? null, m.photo_file || null);
 }
 function markPrivateAnswered(answerIds) {
   if (Array.isArray(answerIds)) {
@@ -75,20 +124,79 @@ function markPrivateAnswered(answerIds) {
     db.prepare("UPDATE private_messages SET answered=1 WHERE sender='wafaa' AND answered=0").run();
   }
 }
-// حفظ مقطع صوتي خاص: حد الحجم 4MB والمدة دقيقتين
-function savePrivateAudio(audioBase64, mime, duration) {
+// حفظ مقطع صوتي: حد الحجم 4MB والمدة دقيقتين (wav مقبول: تغيير الصوت كيحوّل ليه)
+function saveAudioFile(prefix, audioBase64, mime, duration) {
   const buf = Buffer.from(String(audioBase64 || ''), 'base64');
   const dur = Number(duration) || null;
   if (!buf.length || buf.length > 4 * 1024 * 1024) return { error: 'المقطع الصوتي خاوي ولا كبير بزاف' };
   if (dur && dur > 125) return { error: 'المقطع طويل بزاف، أقصى حد دقيقتين' };
   if (mime && !String(mime).startsWith('audio/')) return { error: 'هادا ماشي مقطع صوتي' };
   const mid = id();
-  const ext = (mime || '').includes('mp4') || (mime || '').includes('m4a') ? 'm4a'
+  const ext = (mime || '').includes('wav') ? 'wav'
+    : (mime || '').includes('mp4') || (mime || '').includes('m4a') ? 'm4a'
     : (mime || '').includes('mpeg') || (mime || '').includes('mp3') ? 'mp3'
     : (mime || '').includes('ogg') ? 'ogg' : 'webm';
-  const file = `private-${mid}.${ext}`;
+  const file = `${prefix}-${mid}.${ext}`;
   fs.writeFileSync(path.join(DATA_DIR, 'audio', file), buf);
   return { id: mid, audio_file: file, mime: mime || 'audio/webm', duration: dur };
+}
+const savePrivateAudio = (a, m, d) => saveAudioFile('private', a, m, d);
+
+// ---------- المساعدون 🤖 (Muse بوحدها بالكود السري، ما كايناش هنا) ----------
+const ASSISTANTS = {
+  teacher: { name: 'المعلمة', icon: '👩‍🏫', desc: 'كتشرح ليك الدروس ببساطة',
+    welcome: 'سلام 🌸 أنا المعلمة، كنشرح ليك الدروس ببساطة وبشوية بشوية. شنو بغيتي تتعلمي اليوم؟' },
+  story: { name: 'الحكواتية', icon: '📖', desc: 'كتعاود ليك قصص وحكايات',
+    welcome: 'أهلاً بيك 📖 أنا الحكواتية، كنعاود القصص والحكايات. بغيتي قصة قبل النوم ولا حكاية فيها عبرة؟' },
+  translator: { name: 'المترجمة', icon: '🌍', desc: 'ترجمة عربي، فرنسي، إنجليزي',
+    welcome: 'سلام 🌍 أنا المترجمة، كنترجم بين العربية والفرنسية والإنجليزية. صيفطي ليا الكلمة ولا الجملة اللي بغيتي نترجمها ليك.' },
+  health: { name: 'مساعدة الصحة', icon: '🩺', desc: 'معلومات صحية عامة فقط',
+    welcome: 'سلام 🩺 أنا مساعدة الصحة، كنعطي معلومات صحية عامة ونصائح بسيطة. أنا ماشي طبيبة، وإلا عندك أعراض ولا ألم خاصك تشوفي الطبيب.' },
+  chef: { name: 'الشيف', icon: '👩‍🍳', desc: 'وصفات وأفكار للطبخ',
+    welcome: 'سلام 👩‍🍳 أنا الشيف، كنعاونك بالوصفات وأفكار الطبخ. شنو عندك في الكوزينة وبغيتي تطيبي بيه؟' },
+};
+const assistantMsgOut = (m, forAdmin = false) => ({ id: m.id, assistantId: m.assistant_id,
+  ...(forAdmin ? { userId: m.user_id, userName: (getUser(m.user_id) || {}).name || '' } : {}),
+  sender: m.sender, type: m.type || 'text', text: m.text, duration: m.duration ?? null,
+  createdAt: m.created_at,
+  audioUrl: (m.type === 'voice' && m.audio_file)
+    ? (forAdmin ? `/api/admin/assistants/audio/${m.id}` : `/api/assistants/audio/${m.id}`) : null,
+  photoUrl: (m.type === 'photo' && m.photo_file) ? `/api/assistants/photo/${m.id}` : null });
+function insertAssistantMsg(m) {
+  db.prepare(`INSERT INTO assistant_messages
+    (id,user_id,assistant_id,sender,type,text,audio_file,mime,duration,answered,created_at,photo_file)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(m.id, m.user_id, m.assistant_id, m.sender, m.type || 'text', m.text || '',
+      m.audio_file || null, m.mime || null, m.duration ?? null, m.answered, m.created_at, m.photo_file || null);
+}
+function seedAssistantWelcome(userId, assistantId) {
+  const count = db.prepare(
+    'SELECT COUNT(*) AS n FROM assistant_messages WHERE user_id=? AND assistant_id=?')
+    .get(userId, assistantId).n;
+  if (count === 0) insertAssistantMsg({ id: id(), user_id: userId, assistant_id: assistantId,
+    sender: 'assistant', type: 'text', text: ASSISTANTS[assistantId].welcome, answered: 1, created_at: now() });
+}
+function markAssistantAnswered(answerIds, userId, assistantId) {
+  if (Array.isArray(answerIds)) {
+    const upd = db.prepare(
+      "UPDATE assistant_messages SET answered=1 WHERE id=? AND sender='user' AND user_id=? AND assistant_id=?");
+    for (const aid of answerIds) upd.run(String(aid), userId, assistantId);
+  } else {
+    db.prepare(`UPDATE assistant_messages SET answered=1
+      WHERE sender='user' AND answered=0 AND user_id=? AND assistant_id=?`).run(userId, assistantId);
+  }
+}
+const pendingAssistantCount = (userId) => db.prepare(
+  "SELECT COUNT(*) AS n FROM assistant_messages WHERE user_id=? AND sender='user' AND answered=0")
+  .get(userId).n;
+function serveAssistantAudio(res, mid, ownerId) {
+  const m = db.prepare('SELECT * FROM assistant_messages WHERE id=?').get(mid);
+  if (!m || m.type !== 'voice' || !m.audio_file) return json(res, 404, { error: 'ما كاينش' });
+  if (ownerId && m.user_id !== ownerId) return json(res, 404, { error: 'ما كاينش' });
+  const file = path.join(DATA_DIR, 'audio', path.basename(m.audio_file));
+  if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+  res.writeHead(200, { 'Content-Type': m.mime || 'audio/webm', 'Cache-Control': 'private, no-store' });
+  return res.end(fs.readFileSync(file));
 }
 function servePrivateAudio(res, mid) {
   const m = db.prepare('SELECT * FROM private_messages WHERE id=?').get(mid);
@@ -122,7 +230,7 @@ function makeCode() {
   for (let i = 0; i < 10; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
   return c;
 }
-const pub = (u) => u && ({ id: u.id, name: u.name, code: u.code });
+const pub = (u) => u && ({ id: u.id, name: u.name, code: u.code, avatar: u.avatar || null });
 const getUser = (uid) => db.prepare('SELECT * FROM users WHERE id=?').get(uid);
 const isBlocked = (a, b) =>
   !!db.prepare('SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)').get(a, b, b, a);
@@ -130,6 +238,78 @@ function areFriends(a, b) {
   return !!db.prepare(`SELECT 1 FROM friendships WHERE status='accepted'
     AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?))`).get(a, b, b, a);
 }
+
+// ---------- الصور في المحادثات ----------
+function savePhotoFile(prefix, photoBase64, mime) {
+  const buf = Buffer.from(String(photoBase64 || ''), 'base64');
+  if (!buf.length || buf.length > 3 * 1024 * 1024) return { error: 'الصورة خاوية ولا كبيرة بزاف' };
+  if (!String(mime || '').startsWith('image/')) return { error: 'هادي ماشي صورة' };
+  const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+  const pid = id();
+  const file = `${prefix}-${pid}.${ext}`;
+  fs.writeFileSync(path.join(DATA_DIR, 'photos', file), buf);
+  return { id: pid, photo_file: file, mime };
+}
+function servePhotoFile(res, fname, mime) {
+  if (!fname) return json(res, 404, { error: 'ما كاينش' });
+  const file = path.join(DATA_DIR, 'photos', path.basename(fname));
+  if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+  res.writeHead(200, { 'Content-Type': mime || 'image/jpeg', 'Cache-Control': 'private, no-store' });
+  return res.end(fs.readFileSync(file));
+}
+const groupMembers = (gid) => db.prepare('SELECT user_id FROM group_members WHERE group_id=?')
+  .all(gid).map((r) => r.user_id);
+const isGroupMember = (gid, uid) =>
+  !!db.prepare('SELECT 1 FROM group_members WHERE group_id=? AND user_id=?').get(gid, uid);
+const groupOut = (g) => ({ id: g.id, name: g.name, ownerId: g.owner_id,
+  members: groupMembers(g.id).map((uid) => pub(getUser(uid))).filter(Boolean) });
+const groupMsgOut = (m) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
+  from: pub(getUser(m.from_id)), type: m.type, text: m.text, duration: m.duration,
+  createdAt: m.created_at,
+  audioUrl: m.type === 'voice' ? `/api/groups/audio/${m.id}` : null,
+  photoUrl: m.type === 'photo' ? `/api/groups/photo/${m.id}` : null });
+
+// ---------- الفيديوهات 🎬 (ريلز: أصدقاء فقط) ----------
+const userSettings = (u) => { try { return JSON.parse((u && u.settings) || '{}'); } catch { return {}; } };
+const videoOut = (v, meId) => ({ id: v.id, user: pub(getUser(v.user_id)),
+  likedBy: db.prepare('SELECT user_id FROM video_likes WHERE video_id=?').all(v.id)
+    .map((r) => getUser(r.user_id)).filter(Boolean)
+    .filter((u) => u.id !== meId && areFriends(meId, u.id) && !isBlocked(meId, u.id)
+      && userSettings(u).showLikes !== false)
+    .map((u) => u.name),
+  caption: v.caption, duration: v.duration, createdAt: v.created_at,
+  fileUrl: `/api/videos/${v.id}/file`,
+  likes: db.prepare('SELECT COUNT(*) AS n FROM video_likes WHERE video_id=?').get(v.id).n,
+  likedByMe: !!db.prepare('SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?').get(v.id, meId),
+  comments: db.prepare('SELECT COUNT(*) AS n FROM video_comments WHERE video_id=?').get(v.id).n });
+function canSeeVideo(me, v) {
+  if (!v) return false;
+  if (v.user_id === me.id) return true;
+  return areFriends(me.id, v.user_id) && !isBlocked(me.id, v.user_id);
+}
+
+// ---------- الحالات (ستوري 24 ساعة) والمفضلة ----------
+const STATUS_TTL = 24 * 3600e3;
+function cleanupExpiredStatuses() {
+  const old = db.prepare('SELECT * FROM statuses WHERE created_at<=?').all(now() - STATUS_TTL);
+  for (const st of old) {
+    for (const f of [st.audio_file, st.photo_file])
+      if (f) try { fs.unlinkSync(path.join(DATA_DIR, st.audio_file === f ? 'audio' : 'photos', path.basename(f))); } catch {}
+    db.prepare('DELETE FROM statuses WHERE id=?').run(st.id);
+  }
+}
+const statusOut = (st) => ({ id: st.id, user: pub(getUser(st.user_id)), type: st.type,
+  text: st.text, duration: st.duration ?? null, createdAt: st.created_at,
+  expiresAt: st.created_at + STATUS_TTL,
+  audioUrl: st.type === 'voice' ? `/api/statuses/${st.id}/audio` : null,
+  photoUrl: st.type === 'photo' ? `/api/statuses/${st.id}/photo` : null });
+function canSeeStatus(me, st) {
+  if (!st || st.created_at <= now() - STATUS_TTL) return false;
+  if (st.user_id === me.id) return true;
+  return areFriends(me.id, st.user_id) && !isBlocked(me.id, st.user_id);
+}
+const favOut = (f) => ({ id: f.id, kind: f.kind, text: f.text, audioUrl: f.audio_url,
+  fromName: f.from_name, createdAt: f.created_at });
 
 // ---------- WebSocket presence ----------
 const sockets = new Map(); // userId -> Set<ws>
@@ -210,13 +390,13 @@ async function handleApi(req, res, url) {
       let code; do { code = makeCode(); } while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code));
       const token = crypto.randomBytes(32).toString('hex');
       const user = { id: id(), name: clean, code, token_hash: hash(token), settings: '{}', created_at: now() };
-      db.prepare('INSERT INTO users VALUES (?,?,?,?,?,?)')
+      db.prepare('INSERT INTO users (id,name,code,token_hash,settings,created_at) VALUES (?,?,?,?,?,?)')
         .run(user.id, user.name, user.code, user.token_hash, user.settings, user.created_at);
       return json(res, 201, { user: pub(user), token });
     }
 
-    // ---------- محادثة خاصة: جهة Muse (توكن إداري) ----------
-    if (route.startsWith('admin/private/')) {
+    // ---------- جهة الإدارة/الترحيل (توكن إداري): محادثة خاصة + مساعدون ----------
+    if (route.startsWith('admin/private/') || route.startsWith('admin/assistants/')) {
       const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!bearer || !safeEqHex(hash(bearer), PRIVATE_ADMIN_HASH))
         return json(res, 401, { error: 'unauthorized' });
@@ -251,6 +431,49 @@ async function handleApi(req, res, url) {
       }
       const adminAudio = route.match(/^admin\/private\/audio\/([\w-]+)$/);
       if (adminAudio && req.method === 'GET') return servePrivateAudio(res, adminAudio[1]);
+      // المساعدون: pending موسوم بالمساعد والمستخدم، والجواب كيرجع لنفس الخيط
+      if (route === 'admin/assistants/pending' && req.method === 'GET') {
+        const rows = db.prepare(`SELECT * FROM assistant_messages
+          WHERE sender='user' AND answered=0 ORDER BY created_at ASC LIMIT 100`).all();
+        return json(res, 200, { pending: rows.map((m) => assistantMsgOut(m, true)) });
+      }
+      if (route === 'admin/assistants/messages' && req.method === 'GET') {
+        const userId = url.searchParams.get('userId') || '';
+        const assistantId = url.searchParams.get('assistantId') || '';
+        const rows = db.prepare(`SELECT * FROM assistant_messages
+          WHERE user_id=? AND assistant_id=? ORDER BY created_at DESC LIMIT 50`)
+          .all(userId, assistantId).reverse();
+        return json(res, 200, { messages: rows.map((m) => assistantMsgOut(m, true)) });
+      }
+      if (route === 'admin/assistants/reply' && req.method === 'POST') {
+        const body = await readBody(req);
+        const { userId, assistantId } = body;
+        if (!ASSISTANTS[assistantId] || !getUser(userId))
+          return json(res, 400, { error: 'مساعد ولا مستخدم ما كاينش' });
+        const clean = String(body.text || '').trim().slice(0, 4000);
+        if (!clean) return json(res, 400, { error: 'empty' });
+        const m = { id: id(), user_id: userId, assistant_id: assistantId, sender: 'assistant',
+          type: 'text', text: clean, answered: 1, created_at: now() };
+        insertAssistantMsg(m);
+        markAssistantAnswered(body.answerIds, userId, assistantId);
+        return json(res, 201, { message: assistantMsgOut(m, true) });
+      }
+      if (route === 'admin/assistants/reply-voice' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const { userId, assistantId } = body;
+        if (!ASSISTANTS[assistantId] || !getUser(userId))
+          return json(res, 400, { error: 'مساعد ولا مستخدم ما كاينش' });
+        const saved = saveAudioFile('assistant', body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, user_id: userId, assistant_id: assistantId, sender: 'assistant',
+          type: 'voice', text: String(body.text || '').trim().slice(0, 2000),
+          answered: 1, created_at: now() };
+        insertAssistantMsg(m);
+        markAssistantAnswered(body.answerIds, userId, assistantId);
+        return json(res, 201, { message: assistantMsgOut(m, true) });
+      }
+      const adminAsstAudio = route.match(/^admin\/assistants\/audio\/([\w-]+)$/);
+      if (adminAsstAudio && req.method === 'GET') return serveAssistantAudio(res, adminAsstAudio[1], null);
       return json(res, 404, { error: 'ما كاينش' });
     }
 
@@ -281,10 +504,10 @@ async function handleApi(req, res, url) {
         return json(res, 200, { messages: rows.map(privateMsgOut) });
       }
       if (route === 'private/messages' && req.method === 'POST') {
-        const { text } = await readBody(req);
+        const { text, type } = await readBody(req);
         const clean = String(text || '').trim().slice(0, 2000);
         if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
-        const m = { id: id(), sender: 'wafaa', type: 'text', text: clean, answered: 0, created_at: now() };
+        const m = { id: id(), sender: 'wafaa', type: type === 'sticker' ? 'sticker' : 'text', text: clean, answered: 0, created_at: now() };
         insertPrivate(m);
         return json(res, 201, { message: privateMsgOut(m) });
       }
@@ -308,6 +531,28 @@ async function handleApi(req, res, url) {
       }
       const privAudio = route.match(/^private\/audio\/([\w-]+)$/);
       if (privAudio && req.method === 'GET') return servePrivateAudio(res, privAudio[1]);
+      if (route === 'private/photo' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = savePhotoFile('private', body.photoBase64, body.mime);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, sender: 'wafaa', type: 'photo',
+          text: String(body.text || '').trim().slice(0, 500), answered: 0, created_at: now() };
+        insertPrivate(m);
+        return json(res, 201, { message: privateMsgOut(m) });
+      }
+      const privPhoto = route.match(/^private\/photo\/([\w-]+)$/);
+      if (privPhoto && req.method === 'GET') {
+        const m = db.prepare('SELECT * FROM private_messages WHERE id=?').get(privPhoto[1]);
+        if (!m || m.type !== 'photo') return json(res, 404, { error: 'ما كاينش' });
+        return servePhotoFile(res, m.photo_file, m.mime);
+      }
+      const privDel = route.match(/^private\/messages\/([\w-]+)$/);
+      if (privDel && req.method === 'DELETE') {
+        const m = db.prepare('SELECT * FROM private_messages WHERE id=?').get(privDel[1]);
+        if (!m || m.sender !== 'wafaa') return json(res, 404, { error: 'ما كاينش' });
+        db.prepare("UPDATE private_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
+        return json(res, 200, { ok: true });
+      }
       if (route === 'private/lock' && req.method === 'POST') {
         db.prepare('DELETE FROM private_sessions WHERE token_hash=?')
           .run(hash(String(req.headers['x-private-token'] || '')));
@@ -315,6 +560,188 @@ async function handleApi(req, res, url) {
       }
       return json(res, 404, { error: 'ما كاينش' });
     }
+    // ---------- المساعدون 🤖: كل مستخدم وخيوطو بوحدو ----------
+    if (route === 'assistants' && req.method === 'GET') {
+      return json(res, 200, { assistants: Object.entries(ASSISTANTS)
+        .map(([aid, a]) => ({ id: aid, name: a.name, icon: a.icon, desc: a.desc })) });
+    }
+    const asstAudio = route.match(/^assistants\/audio\/([\w-]+)$/);
+    if (asstAudio && req.method === 'GET') return serveAssistantAudio(res, asstAudio[1], me.id);
+    const asstPhoto = route.match(/^assistants\/photo\/([\w-]+)$/);
+    if (asstPhoto && req.method === 'GET') {
+      const m = db.prepare('SELECT * FROM assistant_messages WHERE id=?').get(asstPhoto[1]);
+      if (!m || m.type !== 'photo' || m.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      return servePhotoFile(res, m.photo_file, m.mime);
+    }
+    const asstDel = route.match(/^assistants\/messages\/([\w-]+)$/);
+    if (asstDel && req.method === 'DELETE') {
+      const m = db.prepare('SELECT * FROM assistant_messages WHERE id=?').get(asstDel[1]);
+      if (!m || m.user_id !== me.id || m.sender !== 'user') return json(res, 404, { error: 'ما كاينش' });
+      db.prepare("UPDATE assistant_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
+      return json(res, 200, { ok: true });
+    }
+    const asstMatch = route.match(/^assistants\/([\w-]+)\/(messages|voice|ring|photo)$/);
+    if (asstMatch) {
+      const [, assistantId, action] = asstMatch;
+      if (!ASSISTANTS[assistantId]) return json(res, 404, { error: 'هاد المساعد ما كاينش' });
+      if (action === 'messages' && req.method === 'GET') {
+        seedAssistantWelcome(me.id, assistantId);
+        const rows = db.prepare(`SELECT * FROM assistant_messages
+          WHERE user_id=? AND assistant_id=? ORDER BY created_at ASC LIMIT 300`)
+          .all(me.id, assistantId);
+        return json(res, 200, { messages: rows.map((m) => assistantMsgOut(m)) });
+      }
+      if (pendingAssistantCount(me.id) >= 10)
+        return json(res, 429, { error: 'صيفطتي بزاف ديال الرسائل، تسنى الجواب شوية' });
+      if (action === 'messages' && req.method === 'POST') {
+        seedAssistantWelcome(me.id, assistantId);
+        const { text, type } = await readBody(req);
+        const clean = String(text || '').trim().slice(0, 2000);
+        if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
+        const m = { id: id(), user_id: me.id, assistant_id: assistantId, sender: 'user',
+          type: type === 'sticker' ? 'sticker' : 'text', text: clean, answered: 0, created_at: now() };
+        insertAssistantMsg(m);
+        return json(res, 201, { message: assistantMsgOut(m) });
+      }
+      if (action === 'voice' && req.method === 'POST') {
+        seedAssistantWelcome(me.id, assistantId);
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = saveAudioFile('assistant', body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, user_id: me.id, assistant_id: assistantId, sender: 'user',
+          type: 'voice', text: '', answered: 0, created_at: now() };
+        insertAssistantMsg(m);
+        return json(res, 201, { message: assistantMsgOut(m) });
+      }
+      if (action === 'photo' && req.method === 'POST') {
+        seedAssistantWelcome(me.id, assistantId);
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = savePhotoFile('assistant', body.photoBase64, body.mime);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        const m = { ...saved, user_id: me.id, assistant_id: assistantId, sender: 'user',
+          type: 'photo', text: String(body.text || '').trim().slice(0, 500),
+          answered: 0, created_at: now() };
+        insertAssistantMsg(m);
+        return json(res, 201, { message: assistantMsgOut(m) });
+      }
+      if (action === 'ring' && req.method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        seedAssistantWelcome(me.id, assistantId);
+        const recent = db.prepare(`SELECT * FROM assistant_messages
+          WHERE user_id=? AND assistant_id=? AND sender='user' AND type='ring'
+            AND answered=0 AND created_at>? ORDER BY created_at DESC`)
+          .get(me.id, assistantId, now() - 60e3);
+        if (recent) return json(res, 200, { ok: true, already: true, message: assistantMsgOut(recent) });
+        const m = { id: id(), user_id: me.id, assistant_id: assistantId, sender: 'user',
+          type: 'ring', text: '🔔 رنين', answered: 0, created_at: now() };
+        insertAssistantMsg(m);
+        return json(res, 201, { ok: true, message: assistantMsgOut(m) });
+      }
+      return json(res, 404, { error: 'ما كاينش' });
+    }
+    // ---------- الصورة الشخصية ----------
+    if (route === 'me/avatar' && req.method === 'POST') {
+      const { avatar } = await readBody(req, 512 * 1024);
+      const clean = String(avatar || '');
+      const okEmoji = clean.startsWith('emoji:') && clean.length <= 20;
+      const okPhoto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(clean) && clean.length <= 300 * 1024;
+      if (clean && !okEmoji && !okPhoto) return json(res, 400, { error: 'الصورة ما مقبولاش' });
+      db.prepare('UPDATE users SET avatar=? WHERE id=?').run(clean || null, me.id);
+      me.avatar = clean || null;
+      return json(res, 200, { user: pub(me) });
+    }
+
+    // ---------- الحالات (ستوري): أصدقاء فقط، 24 ساعة ----------
+    if (route === 'statuses' && req.method === 'GET') {
+      cleanupExpiredStatuses();
+      const rows = db.prepare('SELECT * FROM statuses WHERE created_at>? ORDER BY created_at DESC')
+        .all(now() - STATUS_TTL).filter((st) => canSeeStatus(me, st));
+      return json(res, 200, { statuses: rows.map(statusOut) });
+    }
+    if (route === 'statuses' && req.method === 'POST') {
+      cleanupExpiredStatuses();
+      const body = await readBody(req, 6 * 1024 * 1024);
+      const mine = db.prepare('SELECT COUNT(*) AS n FROM statuses WHERE user_id=? AND created_at>?')
+        .get(me.id, now() - STATUS_TTL).n;
+      if (mine >= 20) return json(res, 429, { error: 'عندك بزاف ديال الحالات، تسنى شوية' });
+      let st = { id: id(), user_id: me.id, type: body.type, text: String(body.text || '').trim().slice(0, 500),
+        audio_file: null, photo_file: null, mime: null, duration: null, created_at: now() };
+      if (body.type === 'text') {
+        if (!st.text) return json(res, 400, { error: 'الحالة خاوية' });
+      } else if (body.type === 'voice') {
+        const saved = saveAudioFile('status', body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        st = { ...st, id: saved.id, audio_file: saved.audio_file, mime: saved.mime, duration: saved.duration };
+      } else if (body.type === 'photo') {
+        const buf = Buffer.from(String(body.photoBase64 || ''), 'base64');
+        if (!buf.length || buf.length > 3 * 1024 * 1024 || !String(body.mime || '').startsWith('image/'))
+          return json(res, 400, { error: 'الصورة خاوية ولا كبيرة بزاف' });
+        const ext = body.mime.includes('png') ? 'png' : body.mime.includes('webp') ? 'webp' : 'jpg';
+        st.photo_file = `status-${st.id}.${ext}`; st.mime = body.mime;
+        fs.writeFileSync(path.join(DATA_DIR, 'photos', st.photo_file), buf);
+      } else return json(res, 400, { error: 'نوع الحالة ما معروفش' });
+      db.prepare(`INSERT INTO statuses (id,user_id,type,text,audio_file,photo_file,mime,duration,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`)
+        .run(st.id, st.user_id, st.type, st.text, st.audio_file, st.photo_file, st.mime, st.duration, st.created_at);
+      const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
+        WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
+      for (const f of fr) {
+        const other = f.requester_id === me.id ? f.addressee_id : f.requester_id;
+        if (!isBlocked(me.id, other)) sendTo(other, { type: 'status-new', status: statusOut(st), from: pub(me) });
+      }
+      return json(res, 201, { status: statusOut(st) });
+    }
+    const statusFile = route.match(/^statuses\/([\w-]+)\/(audio|photo)$/);
+    if (statusFile && req.method === 'GET') {
+      const st = db.prepare('SELECT * FROM statuses WHERE id=?').get(statusFile[1]);
+      if (!canSeeStatus(me, st)) return json(res, 404, { error: 'ما كاينش' });
+      const isAudio = statusFile[2] === 'audio';
+      const fname = isAudio ? st.audio_file : st.photo_file;
+      if (!fname) return json(res, 404, { error: 'ما كاينش' });
+      const file = path.join(DATA_DIR, isAudio ? 'audio' : 'photos', path.basename(fname));
+      if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+      res.writeHead(200, { 'Content-Type': st.mime || (isAudio ? 'audio/webm' : 'image/jpeg'),
+        'Cache-Control': 'private, no-store' });
+      return res.end(fs.readFileSync(file));
+    }
+    const statusDel = route.match(/^statuses\/([\w-]+)$/);
+    if (statusDel && req.method === 'DELETE') {
+      const st = db.prepare('SELECT * FROM statuses WHERE id=?').get(statusDel[1]);
+      if (!st || st.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      for (const [f, dir] of [[st.audio_file, 'audio'], [st.photo_file, 'photos']])
+        if (f) try { fs.unlinkSync(path.join(DATA_DIR, dir, path.basename(f))); } catch {}
+      db.prepare('DELETE FROM statuses WHERE id=?').run(st.id);
+      return json(res, 200, { ok: true });
+    }
+
+    // ---------- المفضلة ⭐: كل مستخدم ومفضلتو بوحدها ----------
+    if (route === 'favorites' && req.method === 'GET') {
+      const rows = db.prepare('SELECT * FROM favorites WHERE user_id=? ORDER BY created_at DESC LIMIT 200').all(me.id);
+      return json(res, 200, { favorites: rows.map(favOut) });
+    }
+    if (route === 'favorites' && req.method === 'POST') {
+      const body = await readBody(req);
+      const kind = ['text', 'voice', 'sticker'].includes(body.kind) ? body.kind : null;
+      const sourceKey = String(body.sourceKey || '').slice(0, 200);
+      if (!kind || !sourceKey) return json(res, 400, { error: 'المفضلة ناقصة' });
+      const audioUrl = body.audioUrl ? String(body.audioUrl).slice(0, 300) : null;
+      if (audioUrl && !audioUrl.startsWith('/api/')) return json(res, 400, { error: 'رابط الصوت ما مقبولش' });
+      const fav = { id: id(), user_id: me.id, source_key: sourceKey, kind,
+        text: String(body.text || '').slice(0, 2000), audio_url: audioUrl,
+        from_name: String(body.fromName || '').slice(0, 60), created_at: now() };
+      db.prepare(`INSERT OR IGNORE INTO favorites
+        (id,user_id,source_key,kind,text,audio_url,from_name,created_at) VALUES (?,?,?,?,?,?,?,?)`)
+        .run(fav.id, fav.user_id, fav.source_key, fav.kind, fav.text, fav.audio_url, fav.from_name, fav.created_at);
+      const row = db.prepare('SELECT * FROM favorites WHERE user_id=? AND source_key=?').get(me.id, sourceKey);
+      return json(res, 201, { favorite: favOut(row) });
+    }
+    const favDel = route.match(/^favorites\/([\w-]+)$/);
+    if (favDel && req.method === 'DELETE') {
+      const r = db.prepare('DELETE FROM favorites WHERE id=? AND user_id=?').run(favDel[1], me.id);
+      if (!r.changes) return json(res, 404, { error: 'ما كاينش' });
+      return json(res, 200, { ok: true });
+    }
+
     const mySettings = () => { try { return JSON.parse(me.settings || '{}'); } catch { return {}; } };
 
     if (route === 'me' && req.method === 'GET')
@@ -416,12 +843,12 @@ async function handleApi(req, res, url) {
     }
 
     if (route === 'messages' && req.method === 'POST') {
-      const { toId, text } = await readBody(req);
+      const { toId, text, type } = await readBody(req);
       const clean = String(text || '').trim().slice(0, 2000);
       if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
       if (!areFriends(me.id, toId) || isBlocked(me.id, toId))
         return json(res, 403, { error: 'خاصكم تكونو أصدقاء باش تصيفط' });
-      const m = { id: id(), from_id: me.id, to_id: toId, type: 'text', text: clean,
+      const m = { id: id(), from_id: me.id, to_id: toId, type: type === 'sticker' ? 'sticker' : 'text', text: clean,
         audio_file: null, mime: null, duration: null, created_at: now() };
       insertMsg(m);
       sendTo(toId, { type: 'message', message: msgOut(m), from: pub(me) });
@@ -436,7 +863,10 @@ async function handleApi(req, res, url) {
       if (!buf.length || buf.length > 4 * 1024 * 1024)
         return json(res, 400, { error: 'المقطع الصوتي خاوي ولا كبير بزاف' });
       const mid = id();
-      const ext = (mime || '').includes('mp4') ? 'm4a' : (mime || '').includes('ogg') ? 'ogg' : 'webm';
+      const ext = (mime || '').includes('wav') ? 'wav'
+        : (mime || '').includes('mp4') || (mime || '').includes('m4a') ? 'm4a'
+        : (mime || '').includes('mpeg') || (mime || '').includes('mp3') ? 'mp3'
+        : (mime || '').includes('ogg') ? 'ogg' : 'webm';
       const file = `${mid}.${ext}`;
       fs.writeFileSync(path.join(DATA_DIR, 'audio', file), buf);
       const m = { id: mid, from_id: me.id, to_id: toId, type: 'voice', text: null,
@@ -444,6 +874,271 @@ async function handleApi(req, res, url) {
       insertMsg(m);
       sendTo(toId, { type: 'voice', message: msgOut(m), from: pub(me) });
       return json(res, 201, { message: msgOut(m) });
+    }
+
+    if (route === 'photo' && req.method === 'POST') {
+      const body = await readBody(req, 6 * 1024 * 1024);
+      if (!areFriends(me.id, body.toId) || isBlocked(me.id, body.toId))
+        return json(res, 403, { error: 'خاصكم تكونو أصدقاء باش تصيفط' });
+      const saved = savePhotoFile('msg', body.photoBase64, body.mime);
+      if (saved.error) return json(res, 400, { error: saved.error });
+      const m = { ...saved, from_id: me.id, to_id: body.toId, type: 'photo',
+        text: String(body.text || '').trim().slice(0, 500), audio_file: null,
+        duration: null, created_at: now() };
+      insertMsg(m);
+      sendTo(body.toId, { type: 'message', message: msgOut(m), from: pub(me) });
+      return json(res, 201, { message: msgOut(m) });
+    }
+    const photoMatch = route.match(/^photo\/([\w-]+)$/);
+    if (photoMatch && req.method === 'GET') {
+      const m = db.prepare('SELECT * FROM messages WHERE id=?').get(photoMatch[1]);
+      if (!m || m.type !== 'photo' || (m.from_id !== me.id && m.to_id !== me.id))
+        return json(res, 404, { error: 'ما كاينش' });
+      return servePhotoFile(res, m.photo_file, m.mime);
+    }
+    const msgDel = route.match(/^messages\/([\w-]+)$/);
+    if (msgDel && req.method === 'DELETE') {
+      const m = db.prepare('SELECT * FROM messages WHERE id=?').get(msgDel[1]);
+      if (!m || m.from_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      db.prepare("UPDATE messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
+      sendTo(m.to_id, { type: 'message-deleted', messageId: m.id, from: pub(me) });
+      return json(res, 200, { ok: true });
+    }
+
+    // ---------- المجموعات 👥 ----------
+    if (route === 'groups' && req.method === 'GET') {
+      const rows = db.prepare(`SELECT g.* FROM groups g JOIN group_members gm ON gm.group_id=g.id
+        WHERE gm.user_id=? ORDER BY g.created_at DESC`).all(me.id);
+      return json(res, 200, { groups: rows.map(groupOut) });
+    }
+    if (route === 'groups' && req.method === 'POST') {
+      const body = await readBody(req);
+      const name = String(body.name || '').trim().slice(0, 60);
+      if (!name) return json(res, 400, { error: 'خاص اسم المجموعة' });
+      const memberIds = [...new Set((body.memberIds || []).map(String))]
+        .filter((uid) => uid !== me.id && areFriends(me.id, uid) && !isBlocked(me.id, uid));
+      if (!memberIds.length) return json(res, 400, { error: 'ختار صديق واحد على الأقل' });
+      const g = { id: id(), name, owner_id: me.id, created_at: now() };
+      db.prepare('INSERT INTO groups VALUES (?,?,?,?)').run(g.id, g.name, g.owner_id, g.created_at);
+      const ins = db.prepare('INSERT INTO group_members VALUES (?,?)');
+      ins.run(g.id, me.id);
+      for (const uid of memberIds) {
+        ins.run(g.id, uid);
+        sendTo(uid, { type: 'group-created', group: groupOut(g), from: pub(me) });
+      }
+      return json(res, 201, { group: groupOut(g) });
+    }
+    const groupFile = route.match(/^groups\/(audio|photo)\/([\w-]+)$/);
+    if (groupFile && req.method === 'GET') {
+      const m = db.prepare('SELECT * FROM group_messages WHERE id=?').get(groupFile[2]);
+      if (!m || !isGroupMember(m.group_id, me.id)) return json(res, 404, { error: 'ما كاينش' });
+      if (groupFile[1] === 'audio') {
+        if (m.type !== 'voice' || !m.audio_file) return json(res, 404, { error: 'ما كاينش' });
+        const file = path.join(DATA_DIR, 'audio', path.basename(m.audio_file));
+        if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+        res.writeHead(200, { 'Content-Type': m.mime || 'audio/webm', 'Cache-Control': 'private, no-store' });
+        return res.end(fs.readFileSync(file));
+      }
+      if (m.type !== 'photo') return json(res, 404, { error: 'ما كاينش' });
+      return servePhotoFile(res, m.photo_file, m.mime);
+    }
+    const groupMsgDel = route.match(/^groups\/messages\/([\w-]+)$/);
+    if (groupMsgDel && req.method === 'DELETE') {
+      const m = db.prepare('SELECT * FROM group_messages WHERE id=?').get(groupMsgDel[1]);
+      if (!m || m.from_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      db.prepare("UPDATE group_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
+      for (const uid of groupMembers(m.group_id))
+        if (uid !== me.id) sendTo(uid, { type: 'group-message-deleted', groupId: m.group_id, messageId: m.id });
+      return json(res, 200, { ok: true });
+    }
+    const groupMatch = route.match(/^groups\/([\w-]+)\/(messages|voice|photo|leave)$/);
+    if (groupMatch) {
+      const [, gid, action] = groupMatch;
+      const g = db.prepare('SELECT * FROM groups WHERE id=?').get(gid);
+      if (!g || !isGroupMember(gid, me.id)) return json(res, 404, { error: 'المجموعة ما كايناش' });
+      if (action === 'messages' && req.method === 'GET') {
+        const rows = db.prepare(
+          'SELECT * FROM group_messages WHERE group_id=? ORDER BY created_at ASC LIMIT 300').all(gid);
+        return json(res, 200, { group: groupOut(g), messages: rows.map(groupMsgOut) });
+      }
+      if (action === 'leave' && req.method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        db.prepare('DELETE FROM group_members WHERE group_id=? AND user_id=?').run(gid, me.id);
+        return json(res, 200, { ok: true });
+      }
+      let m = null;
+      if (action === 'messages' && req.method === 'POST') {
+        const body = await readBody(req);
+        const clean = String(body.text || '').trim().slice(0, 2000);
+        if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
+        m = { id: id(), group_id: gid, from_id: me.id,
+          type: body.type === 'sticker' ? 'sticker' : 'text', text: clean,
+          audio_file: null, photo_file: null, mime: null, duration: null, created_at: now() };
+      } else if (action === 'voice' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = saveAudioFile('group', body.audioBase64, body.mime, body.duration);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        m = { ...saved, group_id: gid, from_id: me.id, type: 'voice', text: '',
+          photo_file: null, created_at: now() };
+      } else if (action === 'photo' && req.method === 'POST') {
+        const body = await readBody(req, 6 * 1024 * 1024);
+        const saved = savePhotoFile('group', body.photoBase64, body.mime);
+        if (saved.error) return json(res, 400, { error: saved.error });
+        m = { ...saved, group_id: gid, from_id: me.id, type: 'photo',
+          text: String(body.text || '').trim().slice(0, 500),
+          audio_file: null, duration: null, created_at: now() };
+      } else return json(res, 404, { error: 'ما كاينش' });
+      db.prepare(`INSERT INTO group_messages
+        (id,group_id,from_id,type,text,audio_file,photo_file,mime,duration,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(m.id, m.group_id, m.from_id, m.type, m.text, m.audio_file, m.photo_file,
+          m.mime, m.duration, m.created_at);
+      for (const uid of groupMembers(gid))
+        if (uid !== me.id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m), from: pub(me) });
+      return json(res, 201, { message: groupMsgOut(m) });
+    }
+
+    // ---------- الفيديوهات 🎬 ----------
+    if (route === 'videos' && req.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const rows = db.prepare('SELECT * FROM videos ORDER BY created_at DESC LIMIT 100').all()
+        .filter((v) => canSeeVideo(me, v))
+        .filter((v) => !q || v.caption.toLowerCase().includes(q)
+          || ((getUser(v.user_id) || {}).name || '').toLowerCase().includes(q));
+      return json(res, 200, { videos: rows.map((v) => videoOut(v, me.id)) });
+    }
+    if (route === 'videos' && req.method === 'POST') {
+      const body = await readBody(req, 40 * 1024 * 1024);
+      const buf = Buffer.from(String(body.videoBase64 || ''), 'base64');
+      const dur = Number(body.duration) || null;
+      if (!buf.length || buf.length > 25 * 1024 * 1024)
+        return json(res, 400, { error: 'الفيديو خاوي ولا كبير بزاف، أقصى حد 25 ميغا' });
+      if (!String(body.mime || '').startsWith('video/'))
+        return json(res, 400, { error: 'هادا ماشي فيديو' });
+      if (dur && dur > 185) return json(res, 400, { error: 'الفيديو طويل بزاف، أقصى حد 3 دقائق' });
+      const ext = body.mime.includes('webm') ? 'webm' : body.mime.includes('quicktime') ? 'mov' : 'mp4';
+      const v = { id: id(), user_id: me.id,
+        caption: String(body.caption || '').trim().slice(0, 500),
+        file: '', mime: body.mime, duration: dur, created_at: now() };
+      v.file = `video-${v.id}.${ext}`;
+      fs.writeFileSync(path.join(DATA_DIR, 'videos', v.file), buf);
+      db.prepare('INSERT INTO videos VALUES (?,?,?,?,?,?,?)')
+        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at);
+      const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
+        WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
+      for (const f of fr) {
+        const other = f.requester_id === me.id ? f.addressee_id : f.requester_id;
+        if (!isBlocked(me.id, other)) sendTo(other, { type: 'video-new', video: videoOut(v, other), from: pub(me) });
+      }
+      return json(res, 201, { video: videoOut(v, me.id) });
+    }
+    const videoFile = route.match(/^videos\/([\w-]+)\/file$/);
+    if (videoFile && req.method === 'GET') {
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoFile[1]);
+      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const file = path.join(DATA_DIR, 'videos', path.basename(v.file));
+      if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+      const size = fs.statSync(file).size;
+      const range = req.headers.range;
+      if (range) {
+        const m = /bytes=(\d+)-(\d*)/.exec(range);
+        if (m) {
+          const start = Number(m[1]);
+          const end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+          if (start > end || start >= size) {
+            res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end();
+          }
+          res.writeHead(206, { 'Content-Type': v.mime || 'video/mp4',
+            'Content-Range': `bytes ${start}-${end}/${size}`,
+            'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1,
+            'Cache-Control': 'private, no-store' });
+          return fs.createReadStream(file, { start, end }).pipe(res);
+        }
+      }
+      res.writeHead(200, { 'Content-Type': v.mime || 'video/mp4',
+        'Accept-Ranges': 'bytes', 'Content-Length': size, 'Cache-Control': 'private, no-store' });
+      return fs.createReadStream(file).pipe(res);
+    }
+    const videoLike = route.match(/^videos\/([\w-]+)\/like$/);
+    if (videoLike && req.method === 'POST') {
+      await readBody(req).catch(() => ({}));
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoLike[1]);
+      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const existing = db.prepare('SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?').get(v.id, me.id);
+      if (existing) db.prepare('DELETE FROM video_likes WHERE video_id=? AND user_id=?').run(v.id, me.id);
+      else db.prepare('INSERT INTO video_likes VALUES (?,?)').run(v.id, me.id);
+      return json(res, 200, { video: videoOut(v, me.id) });
+    }
+    const videoComments = route.match(/^videos\/([\w-]+)\/comments$/);
+    if (videoComments && req.method === 'GET') {
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoComments[1]);
+      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const rows = db.prepare(
+        'SELECT * FROM video_comments WHERE video_id=? ORDER BY created_at ASC LIMIT 200').all(v.id);
+      return json(res, 200, { comments: rows.map((c) => ({ id: c.id,
+        user: pub(getUser(c.user_id)), text: c.text, createdAt: c.created_at })) });
+    }
+    if (videoComments && req.method === 'POST') {
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoComments[1]);
+      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      const body = await readBody(req);
+      const clean = String(body.text || '').trim().slice(0, 500);
+      if (!clean) return json(res, 400, { error: 'التعليق خاوي' });
+      const c = { id: id(), video_id: v.id, user_id: me.id, text: clean, created_at: now() };
+      db.prepare('INSERT INTO video_comments VALUES (?,?,?,?,?)')
+        .run(c.id, c.video_id, c.user_id, c.text, c.created_at);
+      if (v.user_id !== me.id) sendTo(v.user_id, { type: 'video-comment', videoId: v.id, from: pub(me) });
+      return json(res, 201, { comment: { id: c.id, user: pub(me), text: c.text, createdAt: c.created_at } });
+    }
+    const videoDel = route.match(/^videos\/([\w-]+)$/);
+    if (videoDel && req.method === 'DELETE') {
+      const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoDel[1]);
+      if (!v || v.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      try { fs.unlinkSync(path.join(DATA_DIR, 'videos', path.basename(v.file))); } catch {}
+      db.prepare('DELETE FROM video_likes WHERE video_id=?').run(v.id);
+      db.prepare('DELETE FROM video_comments WHERE video_id=?').run(v.id);
+      db.prepare('DELETE FROM videos WHERE id=?').run(v.id);
+      return json(res, 200, { ok: true });
+    }
+
+    // ---------- الرسائل المجدولة ⏰ ----------
+    if (route === 'scheduled' && req.method === 'GET') {
+      const rows = db.prepare(
+        'SELECT * FROM scheduled_messages WHERE user_id=? AND sent=0 ORDER BY send_at ASC').all(me.id);
+      return json(res, 200, { scheduled: rows.map((r) => ({ id: r.id, targetType: r.target_type,
+        targetId: r.target_id, type: r.type, text: r.text, sendAt: r.send_at })) });
+    }
+    if (route === 'scheduled' && req.method === 'POST') {
+      const body = await readBody(req);
+      const clean = String(body.text || '').trim().slice(0, 2000);
+      const sendAt = Number(body.sendAt);
+      if (!clean || !sendAt || sendAt <= now() || sendAt > now() + 30 * 24 * 3600e3)
+        return json(res, 400, { error: 'خاص رسالة ووقت في المستقبل' });
+      const tt = body.targetType, tid = String(body.targetId || '');
+      let ok = false;
+      if (tt === 'friend') ok = areFriends(me.id, tid) && !isBlocked(me.id, tid);
+      else if (tt === 'group') ok = isGroupMember(tid, me.id);
+      else if (tt === 'assistant') ok = !!ASSISTANTS[tid];
+      else if (tt === 'private') ok = !!privateSession(req, me);
+      if (!ok) return json(res, 403, { error: 'هاد المحادثة ما مسموحاش' });
+      const pending = db.prepare(
+        'SELECT COUNT(*) AS n FROM scheduled_messages WHERE user_id=? AND sent=0').get(me.id).n;
+      if (pending >= 50) return json(res, 429, { error: 'عندك بزاف ديال الرسائل المجدولة' });
+      const row = { id: id(), user_id: me.id, target_type: tt, target_id: tid,
+        type: body.type === 'sticker' ? 'sticker' : 'text', text: clean,
+        send_at: sendAt, sent: 0, created_at: now() };
+      db.prepare(`INSERT INTO scheduled_messages
+        (id,user_id,target_type,target_id,type,text,send_at,sent,created_at) VALUES (?,?,?,?,?,?,?,?,?)`)
+        .run(row.id, row.user_id, row.target_type, row.target_id, row.type, row.text,
+          row.send_at, 0, row.created_at);
+      return json(res, 201, { scheduled: { id: row.id, sendAt } });
+    }
+    const schedDel = route.match(/^scheduled\/([\w-]+)$/);
+    if (schedDel && req.method === 'DELETE') {
+      const r = db.prepare('DELETE FROM scheduled_messages WHERE id=? AND user_id=? AND sent=0')
+        .run(schedDel[1], me.id);
+      if (!r.changes) return json(res, 404, { error: 'ما كاينش' });
+      return json(res, 200, { ok: true });
     }
 
     const audioMatch = route.match(/^audio\/([\w-]+)$/);
@@ -464,13 +1159,15 @@ async function handleApi(req, res, url) {
   }
 }
 function insertMsg(m) {
-  db.prepare('INSERT INTO messages VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(m.id, m.from_id, m.to_id, m.type, m.text, m.audio_file, m.mime, m.duration, m.created_at);
+  db.prepare(`INSERT INTO messages
+    (id,from_id,to_id,type,text,audio_file,mime,duration,created_at,photo_file) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .run(m.id, m.from_id, m.to_id, m.type, m.text, m.audio_file, m.mime, m.duration, m.created_at, m.photo_file || null);
 }
 function msgOut(m) {
   return { id: m.id, fromId: m.from_id, toId: m.to_id, type: m.type, text: m.text,
     duration: m.duration, createdAt: m.created_at,
-    audioUrl: m.type === 'voice' ? `/api/audio/${m.id}` : null };
+    audioUrl: m.type === 'voice' ? `/api/audio/${m.id}` : null,
+    photoUrl: m.type === 'photo' ? `/api/photo/${m.id}` : null };
 }
 
 const server = http.createServer((req, res) => {
@@ -506,5 +1203,43 @@ wss.on('connection', (ws, req) => {
       ws.send(JSON.stringify({ type: 'ring-status', toId, delivered }));
   });
 });
+
+function deliverScheduled() {
+  const due = db.prepare(
+    'SELECT * FROM scheduled_messages WHERE sent=0 AND send_at<=? ORDER BY send_at ASC LIMIT 50').all(now());
+  for (const r of due) {
+    try {
+      const sender = getUser(r.user_id);
+      if (!sender) throw new Error('no user');
+      if (r.target_type === 'friend') {
+        if (!areFriends(r.user_id, r.target_id)) throw new Error('not friends');
+        const m = { id: id(), from_id: r.user_id, to_id: r.target_id, type: r.type,
+          text: r.text, audio_file: null, mime: null, duration: null, created_at: now() };
+        insertMsg(m);
+        sendTo(r.target_id, { type: 'message', message: msgOut(m), from: pub(sender) });
+      } else if (r.target_type === 'group') {
+        if (!isGroupMember(r.target_id, r.user_id)) throw new Error('not member');
+        const m = { id: id(), group_id: r.target_id, from_id: r.user_id, type: r.type,
+          text: r.text, audio_file: null, photo_file: null, mime: null, duration: null, created_at: now() };
+        db.prepare(`INSERT INTO group_messages
+          (id,group_id,from_id,type,text,audio_file,photo_file,mime,duration,created_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?)`)
+          .run(m.id, m.group_id, m.from_id, m.type, m.text, null, null, null, null, m.created_at);
+        const g = db.prepare('SELECT * FROM groups WHERE id=?').get(r.target_id);
+        for (const uid of groupMembers(r.target_id))
+          if (uid !== r.user_id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m), from: pub(sender) });
+      } else if (r.target_type === 'assistant') {
+        seedAssistantWelcome(r.user_id, r.target_id);
+        insertAssistantMsg({ id: id(), user_id: r.user_id, assistant_id: r.target_id,
+          sender: 'user', type: r.type, text: r.text, answered: 0, created_at: now() });
+      } else if (r.target_type === 'private') {
+        insertPrivate({ id: id(), sender: 'wafaa', type: r.type, text: r.text, answered: 0, created_at: now() });
+      }
+    } catch (e) { console.error('scheduled deliver', e.message); }
+    db.prepare('UPDATE scheduled_messages SET sent=1 WHERE id=?').run(r.id);
+  }
+}
+setInterval(deliverScheduled, 10000);
+deliverScheduled();
 
 server.listen(PORT, () => console.log(`تطبيق التواصل خدام على http://localhost:${PORT}`));

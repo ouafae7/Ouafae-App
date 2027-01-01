@@ -52,6 +52,18 @@
 
   <div id="mainUi" class="hidden">
     <section id="tab-home" class="tab">
+      <div class="card">
+        <h2>الحالات 🌅</h2>
+        <div id="statusStrip" class="status-strip"></div>
+        <div class="status-add">
+          <input id="statusTextInput" type="text" placeholder="كتب حالة..." maxlength="500">
+          <button id="statusTextBtn" class="btn primary small">نشر</button>
+          <button id="statusVoiceBtn" class="btn small">🎙️ صوت</button>
+          <label class="btn small">📷 صورة<input id="statusPhotoInput" type="file" accept="image/*" class="hidden"></label>
+        </div>
+        <p class="note">الحالة كتبقى 24 ساعة وكيشوفوها غير أصدقائك.</p>
+        <div id="statusViewer" class="status-viewer hidden"></div>
+      </div>
       <div id="requestsBox" class="card hidden">
         <h2>طلبات الصداقة</h2>
         <div id="requestsList"></div>
@@ -66,6 +78,10 @@
         <p id="talkTargetLabel">ختار صديق من الفوق باش تصيفط ليه صوتك</p>
         <button id="talkBtn" class="talk-btn" disabled>اضغط مطولاً باش تهضر</button>
       </div>
+      <div class="card">
+        <h2>المفضلة ⭐</h2>
+        <div id="favoritesList"><p class="note">اضغطي على ⭐ حدا أي رسالة باش تحفظيها هنا.</p></div>
+      </div>
       <p class="note">⚠️ خاص الإنترنت ولا الويفي عندك وعند صاحبك، ويكون حالّ التطبيق باش يوصلو الرنين والصوت. نجمة 6 ديال الواتساب بوحدها ما كتخدمش هاد التطبيق.</p>
     </section>
 
@@ -74,20 +90,91 @@
         <h2>المحادثات</h2>
         <div id="chatFriendsList"></div>
       </div>
+      <div class="card">
+        <h2>المجموعات 👥</h2>
+        <div id="groupsList"><p class="note">ما عندك حتى مجموعة دابا.</p></div>
+        <label class="field">اسم مجموعة جديدة
+          <input id="groupNameInput" type="text" maxlength="60" placeholder="مثال: العائلة">
+        </label>
+        <div id="groupMembersPick"></div>
+        <button id="createGroupBtn" class="btn primary full">صايب المجموعة</button>
+      </div>
+      <div id="groupChatBox" class="wa-chat hidden">
+        <div class="wa-head">
+          <button id="groupBackBtn" class="wa-icon-btn" title="رجوع">➜</button>
+          <div class="wa-avatar">👥</div>
+          <div class="wa-head-info">
+            <div class="wa-name" id="groupName"></div>
+            <div class="wa-sub" id="groupMembersLabel"></div>
+          </div>
+          <button id="groupLeaveBtn" class="wa-icon-btn" title="خرج من المجموعة">🚪</button>
+        </div>
+        <input id="groupSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
+        <div id="groupMessages" class="wa-messages"></div>
+        <div id="stickerPanel-group" class="sticker-panel hidden"></div>
+        <div class="schedule-row hidden" id="scheduleRow-group">
+          <input type="datetime-local" id="scheduleAt-group">
+          <button class="btn primary small" data-schedule-confirm="group">جدول الرسالة ⏰</button>
+        </div>
+        <div class="wa-composer">
+          <button class="wa-round-btn sticker-toggle" data-stickers="group" title="ملصقات">😊</button>
+          <label class="wa-round-btn photo-label" title="صورة">📷<input id="groupPhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button class="wa-round-btn" data-schedule="group" title="رسالة مجدولة">⏰</button>
+          <input id="groupMsgInput" type="text" placeholder="كتب رسالة للمجموعة..." maxlength="2000">
+          <button id="groupSendBtn" class="wa-round-btn hidden" title="صيفط">➤</button>
+          <button id="groupTalkBtn" class="wa-round-btn" title="اضغط مطولاً باش تهضر">🎙️</button>
+        </div>
+        <p class="wa-note">اضغط مطولاً على الميكروفون باش تصيفط صوتك للمجموعة، واضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
+      </div>
       <div id="chatBox" class="card hidden">
         <div class="chat-head">
           <h2 id="chatTitle"></h2>
+          <button id="chatPinBtn" class="btn small" title="ثبت المحادثة">📌</button>
           <button id="chatRingBtn" class="btn primary">📞 صوني</button>
           <button id="chatBlockBtn" class="btn danger small">بلوكي</button>
         </div>
         <p class="note">اضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
+        <input id="chatSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
         <div id="messages" class="messages"></div>
+        <div class="schedule-row hidden" id="scheduleRow-chat">
+          <input type="datetime-local" id="scheduleAt-chat">
+          <button class="btn primary small" data-schedule-confirm="chat">جدول الرسالة ⏰</button>
+        </div>
+        <div id="stickerPanel-chat" class="sticker-panel hidden"></div>
         <div class="composer">
+          <button class="btn sticker-toggle" data-stickers="chat" title="ملصقات">😊</button>
+          <label class="btn photo-label" title="صورة">📷<input id="chatPhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button class="btn" data-schedule="chat" title="رسالة مجدولة">⏰</button>
           <input id="msgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
           <button id="sendMsgBtn" class="btn primary">صيفط</button>
         </div>
         <button id="chatTalkBtn" class="talk-btn small-talk">🎙️ اضغط مطولاً باش تهضر</button>
       </div>
+    </section>
+
+    <section id="tab-videos" class="tab hidden">
+      <div class="card">
+        <h2>الفيديوهات 🎬</h2>
+        <div class="video-search">
+          <input id="videoSearchInput" type="text" placeholder="🔍 قلب على أي فيديو...">
+          <button id="videoSearchBtn" class="btn primary small">قلب</button>
+        </div>
+        <div class="video-source-tabs" id="videoSourceTabs">
+          <button data-vsource="all" class="active">الكل</button>
+          <button data-vsource="app">في التطبيق</button>
+          <button data-vsource="youtube">▶️ يوتيوب</button>
+          <button data-vsource="tiktok">🎵 تيك توك</button>
+          <button data-vsource="instagram">📸 إنستغرام</button>
+          <button data-vsource="facebook">👍 فيسبوك</button>
+        </div>
+        <div id="videoExternalResults"></div>
+        <label class="field">عنوان الفيديو
+          <input id="videoCaptionInput" type="text" maxlength="500" placeholder="كتب عنوان ولا وصف...">
+        </label>
+        <label class="btn primary full">🎬 نشري فيديو<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <p class="note">فيديو قصير حتى 3 دقائق، وكيشوفوه غير أصدقائك. اضغطي على الفيديو باش يخدم الصوت.</p>
+      </div>
+      <div id="videoFeed" class="video-feed"></div>
     </section>
 
     <section id="tab-code" class="tab hidden">
@@ -117,6 +204,28 @@
           <input id="setName" type="text" maxlength="40">
         </label>
         <button id="saveNameBtn" class="btn primary">حفظ الاسم</button>
+        <h3>الصورة الشخصية 🖼️</h3>
+        <div class="avatar-picker">
+          <div id="myAvatarPreview" class="avatar big-avatar">💗</div>
+          <div id="avatarEmojiRow" class="avatar-emoji-row"></div>
+          <label class="btn small">📷 صورة من الهاتف<input id="avatarPhotoInput" type="file" accept="image/*" class="hidden"></label>
+        </div>
+        <label class="field">خلفية المحادثة
+          <select id="setChatBg">
+            <option value="default" selected>حمراء فاتحة (العادة)</option>
+            <option value="rose">وردية</option>
+            <option value="hearts">قلوب ❤️</option>
+            <option value="beige">بيج دافئ</option>
+            <option value="darkred">حمراء غامقة</option>
+            <option value="purple">بنفسجية فاتحة</option>
+          </select>
+        </label>
+        <label class="switch-row">يبانو الفيديوهات اللي عجبوني عند صحابي ❤️
+          <input type="checkbox" id="setShowLikes" checked>
+        </label>
+        <label class="switch-row">الوضع الليلي 🌙 (أحمر غامق)
+          <input type="checkbox" id="setNight">
+        </label>
 
         <label class="field">حجم الخط
           <select id="setFontSize">
@@ -145,6 +254,18 @@
             <option value="alarm">منبه قوي</option>
           </select>
         </label>
+        <label class="field">تغيير الصوت 🎭
+          <select id="setVoiceEffect">
+            <option value="natural" selected>طبيعي (صوتي كيف ما هو)</option>
+            <option value="girl">بنت 👧</option>
+            <option value="boy">ولد 👦</option>
+            <option value="child">طفل صغير 🧒</option>
+            <option value="man">رجل كبير 👨</option>
+            <option value="robot">روبوت 🤖</option>
+          </select>
+        </label>
+        <button id="voicePreviewBtn" class="btn full">🎙️ جرّبي الصوت</button>
+        <p class="note">الصوت المختار كيتبدل في المقاطع الصوتية اللي كتصيفطيها للأصدقاء والمساعدين.</p>
         <label class="switch-row">تشغيل الصوت تلقائياً
           <input type="checkbox" id="setAutoplay" checked>
         </label>
@@ -188,8 +309,17 @@
           <button id="privateLockBtn" class="wa-icon-btn" title="قفل">🔒</button>
         </div>
         <p id="privateStatus" class="wa-status hidden"></p>
+        <input id="privateSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
         <div id="privateMessages" class="wa-messages"></div>
+        <div id="stickerPanel-private" class="sticker-panel hidden"></div>
+        <div class="schedule-row hidden" id="scheduleRow-private">
+          <input type="datetime-local" id="scheduleAt-private">
+          <button class="btn primary small" data-schedule-confirm="private">جدول الرسالة ⏰</button>
+        </div>
         <div class="wa-composer">
+          <button class="wa-round-btn sticker-toggle" data-stickers="private" title="ملصقات">😊</button>
+          <label class="wa-round-btn photo-label" title="صورة">📷<input id="privatePhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button class="wa-round-btn" data-schedule="private" title="رسالة مجدولة">⏰</button>
           <input id="privateMsgInput" type="text" placeholder="كتب رسالة لـ Muse..." maxlength="2000">
           <button id="privateSendBtn" class="wa-round-btn hidden" title="صيفط">➤</button>
           <button id="privateTalkBtn" class="wa-round-btn" title="اضغط مطولاً باش تهضر">🎙️</button>
@@ -198,9 +328,47 @@
       </div>
     </section>
 
+    <section id="tab-assistants" class="tab hidden">
+      <div id="assistantsListBox" class="card">
+        <h2>المساعدون 🤖</h2>
+        <p class="note">اختاري مساعد وتهضري معاه بالكتابة ولا بالصوت، وغادي يجاوبك هنا.</p>
+        <div id="assistantsList"></div>
+      </div>
+      <div id="assistantChatBox" class="wa-chat hidden">
+        <div class="wa-head">
+          <button id="assistantBackBtn" class="wa-icon-btn" title="رجوع">➜</button>
+          <div class="wa-avatar" id="assistantAvatar">🤖</div>
+          <div class="wa-head-info">
+            <div class="wa-name" id="assistantName"></div>
+            <div class="wa-sub" id="assistantDesc"></div>
+          </div>
+          <button id="assistantRingBtn" class="wa-icon-btn" title="رنين">📞</button>
+        </div>
+        <p id="assistantStatus" class="wa-status hidden"></p>
+        <input id="assistantSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
+        <div id="assistantMessages" class="wa-messages"></div>
+        <div id="stickerPanel-assistant" class="sticker-panel hidden"></div>
+        <div class="schedule-row hidden" id="scheduleRow-assistant">
+          <input type="datetime-local" id="scheduleAt-assistant">
+          <button class="btn primary small" data-schedule-confirm="assistant">جدول الرسالة ⏰</button>
+        </div>
+        <div class="wa-composer">
+          <button class="wa-round-btn sticker-toggle" data-stickers="assistant" title="ملصقات">😊</button>
+          <label class="wa-round-btn photo-label" title="صورة">📷<input id="assistantPhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button class="wa-round-btn" data-schedule="assistant" title="رسالة مجدولة">⏰</button>
+          <input id="assistantMsgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
+          <button id="assistantSendBtn" class="wa-round-btn hidden" title="صيفط">➤</button>
+          <button id="assistantTalkBtn" class="wa-round-btn" title="اضغط مطولاً باش تهضر">🎙️</button>
+        </div>
+        <p class="wa-note">اضغط مطولاً على الميكروفون باش تصيفط صوتك، واضغطي على أي رسالة مكتوبة باش تسمعيها 🔊. الرنين كيعلم المساعد وكيجاوبك هنا، ماشي مكالمة مباشرة.</p>
+      </div>
+    </section>
+
     <nav class="bottomnav">
       <button data-tab="home" class="nav-btn active">🏠<span>الرئيسية</span></button>
       <button data-tab="chat" class="nav-btn">💬<span>المحادثات</span></button>
+      <button data-tab="assistants" class="nav-btn">🤖<span>المساعدون</span></button>
+      <button data-tab="videos" class="nav-btn">🎬<span>الفيديوهات</span></button>
       <button data-tab="code" class="nav-btn">🔳<span>الكود</span></button>
       <button data-tab="settings" class="nav-btn">⚙️<span>الإعدادات</span></button>
     </nav>
@@ -208,6 +376,7 @@
 
   <div id="toast" class="toast hidden"></div>
 </main>
+<script src="/voicefx.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

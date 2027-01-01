@@ -1,6 +1,6 @@
-const CACHE = 'wafaa-v6';
+const CACHE = 'wafaa-v10';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/app.js', '/voicefx.js', '/icon.svg', '/manifest.webmanifest'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
