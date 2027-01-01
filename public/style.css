@@ -523,3 +523,9 @@ body.fontcolor-white,body.fontcolor-silver{text-shadow:0 1px 2px rgba(0,0,0,.35)
 .wa-messages .bubble.sender-colored{background:var(--sender-bg,#ffffff);color:var(--sender-ink,#2b2b2b)}
 .sender-name{font-weight:900}
 .wa-messages .bubble.deleted-bubble,.messages .bubble.deleted-bubble{background:var(--card)!important;color:var(--muted)!important}
+
+.typing-bubble{opacity:.85;font-style:italic}
+.typing-dots i{animation:typingBlink 1.2s infinite;font-style:normal}
+.typing-dots i:nth-child(2){animation-delay:.2s}
+.typing-dots i:nth-child(3){animation-delay:.4s}
+@keyframes typingBlink{0%,80%,100%{opacity:.2}40%{opacity:1}}

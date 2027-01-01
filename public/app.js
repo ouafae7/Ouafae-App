@@ -933,6 +933,13 @@ function privateMsgHtml(m) {
   }
   return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}" ${msgData(m)}><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
 }
+// مؤشر «كيكتب…» فوري: ملي آخر رسالة ديالي وباقي ما تجاوباتش، كيبان مباشرة بلا ما نستناو
+function typingBubbleHtml(messages, mySender, name) {
+  const last = messages[messages.length - 1];
+  if (!last || last.sender !== mySender) return '';
+  if (Date.now() - last.createdAt > 4 * 60 * 1000) return '';
+  return `<div class="bubble typing-bubble" data-speak="${name} كيكتب"><span class="msg-text">${name} كيكتب<span class="typing-dots"><i>.</i><i>.</i><i>.</i></span></span></div>`;
+}
 async function refreshPrivateMessages() {
   if (!privateToken) return;
   try {
@@ -952,7 +959,7 @@ async function refreshPrivateMessages() {
       }
     } else museVoices.forEach((m) => privateSeenVoices.add(m.id));
     const box = $('#privateMessages');
-    const html = messages.map(privateMsgHtml).join('') || '<p class="note">بدا المحادثة 👋</p>';
+    const html = (messages.map(privateMsgHtml).join('') + typingBubbleHtml(messages, 'wafaa', 'Muse')) || '<p class="note">بدا المحادثة 👋</p>';
     if (box.innerHTML !== html) {
       box.innerHTML = html;
       box.scrollTop = box.scrollHeight;
@@ -969,7 +976,7 @@ async function openPrivateChat() {
   clearInterval(privatePoll);
   privatePoll = setInterval(() => {
     if (!$('#tab-private').classList.contains('hidden')) refreshPrivateMessages();
-  }, 5000);
+  }, 3000);
 }
 $('#privateUnlockBtn').addEventListener('click', async () => {
   const code = $('#privateCodeInput').value.trim();
@@ -1106,7 +1113,7 @@ async function refreshAssistantMessages() {
       }
     } else voices.forEach((m) => assistantSeenVoices.add(m.id));
     const box = $('#assistantMessages');
-    const html = messages.map(assistantMsgHtml).join('') || '<p class="note">بدا المحادثة 👋</p>';
+    const html = (messages.map(assistantMsgHtml).join('') + typingBubbleHtml(messages, 'user', currentAssistant ? currentAssistant.name : 'المساعدة')) || '<p class="note">بدا المحادثة 👋</p>';
     if (box.innerHTML !== html) { box.innerHTML = html; box.scrollTop = box.scrollHeight; }
     refreshBadges(false);
   } catch (e) { toast(e.message); }
@@ -1128,7 +1135,7 @@ async function openAssistant(a) {
   assistantPoll = setInterval(() => {
     if (currentAssistant && !$('#tab-assistants').classList.contains('hidden')
         && !$('#assistantChatBox').classList.contains('hidden')) refreshAssistantMessages();
-  }, 5000);
+  }, 3000);
 }
 $('#assistantBackBtn').addEventListener('click', () => {
   exitChatFull();
@@ -2347,9 +2354,12 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v30';
+const APP_VERSION = 'wafaa-v31';
 const CHANGELOG = [
-  { version:'wafaa-v30', title:'الجديد ✨', items:[
+  { version:'wafaa-v31', title:'الجديد ✨', items:[
+    'ملي تصيفطي رسالة لـ Muse ولا للمساعدين، كيبان ليك مباشرة «كيكتب…» حتى يوصل الجواب، والجواب ولا أسرع ⚡',
+  ]},
+  { version:'wafaa-v30', title:'قبل', items:[
     'اضغطي مطولاً على أي محادثة في اللائحة وعلميها مقروءة ✅ ولا غير مقروءة 🔴، والبادجة الحمراء كتبدل',
     'زر ميكروفون كبير 🎙️ الفوق ديما باين: اضغطي وهضري، بحال «ذهبي»، «خط كبير»، «محادثة مع…»، «المفضلة»، «الصلاة»',
     'رسائلك بلون ورسائل صديقتك بلون آخر 💬، وفي المجموعات كل واحد بلونو، وتقدري تختاري الألوان في التخصيص',
