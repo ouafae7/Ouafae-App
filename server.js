@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
   addCol('users','last_seen','INTEGER'); addCol('video_likes','reaction','TEXT');
   addCol('videos','page','TEXT'); addCol('posts','page','TEXT');
   addCol('videos','visibility','TEXT'); addCol('posts','visibility','TEXT'); addCol('posts','poll','TEXT');
+  addCol('videos','embed_provider','TEXT'); addCol('videos','embed_id','TEXT'); addCol('videos','source_url','TEXT');
 }
 
 const id = () => crypto.randomUUID();
@@ -303,6 +304,72 @@ const normPage = (p, dflt) => PAGE_KEYS.includes(p) ? p : dflt;
 const normVisibility = (v) => v === 'public' ? 'public' : 'friends';
 const pubSafe = (u, meId) => { const p = pub(u); if (p && !meId) delete p.code; return p; };
 const onPage = (rowPage, page, dflt) => !page || (rowPage || dflt) === page;
+
+// ---------- فيديو برابط 🔗: تضمين رسمي داخل التطبيق، قائمة مضيفين صارمة ----------
+const EMBED_ID_OK = /^[A-Za-z0-9_-]{5,30}$/;
+function embedUrls(provider, embedId) {
+  if (!provider || !embedId) return null;
+  if (provider === 'youtube' && EMBED_ID_OK.test(embedId)) return {
+    sourceUrl: `https://www.youtube.com/watch?v=${embedId}`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${embedId}?rel=0&playsinline=1` };
+  if (provider === 'tiktok' && /^\d{5,25}$/.test(embedId)) return {
+    sourceUrl: `https://www.tiktok.com/video/${embedId}`,
+    embedUrl: `https://www.tiktok.com/embed/v2/${embedId}` };
+  if (provider === 'instagram' && EMBED_ID_OK.test(embedId)) return {
+    sourceUrl: `https://www.instagram.com/reel/${embedId}/`,
+    embedUrl: `https://www.instagram.com/reel/${embedId}/embed/` };
+  if (provider === 'facebook' && /^\d{5,25}$/.test(embedId)) {
+    const sourceUrl = `https://www.facebook.com/watch/?v=${embedId}`;
+    return { sourceUrl, embedUrl: 'https://www.facebook.com/plugins/video.php?href='
+      + encodeURIComponent(sourceUrl) + '&show_text=false&width=560' };
+  }
+  if (provider === 'facebook' && /^fbwatch:[A-Za-z0-9_-]{5,30}$/.test(embedId)) {
+    const sourceUrl = `https://fb.watch/${embedId.slice(8)}/`;
+    return { sourceUrl, embedUrl: 'https://www.facebook.com/plugins/video.php?href='
+      + encodeURIComponent(sourceUrl) + '&show_text=false&width=560' };
+  }
+  return null;
+}
+function parseEmbedUrl(input) {
+  const raw = String(input || '').trim().slice(0, 2000);
+  const found = raw.match(/https?:\/\/[^\s<>"']+/i);
+  if (!found) return null;
+  let u;
+  try { u = new URL(found[0].replace(/[),.،؛]+$/,'')); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  if (u.username || u.password || (u.port && u.port !== '443' && u.port !== '80')) return null;
+  const host = u.hostname.toLowerCase();
+  const seg = u.pathname.split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+  const done = (provider, embedId) => {
+    const urls = embedUrls(provider, embedId);
+    return urls ? { provider, embedId, ...urls } : null;
+  };
+  if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(host)) {
+    if (seg[0] === 'watch') return done('youtube', u.searchParams.get('v') || '');
+    if (['shorts','live','embed','v'].includes(seg[0])) return done('youtube', seg[1] || '');
+    return null;
+  }
+  if (host === 'youtu.be') return done('youtube', seg[0] || '');
+  if (['tiktok.com','www.tiktok.com','m.tiktok.com'].includes(host)) {
+    const vi = seg.indexOf('video');
+    if (vi >= 0) return done('tiktok', seg[vi + 1] || '');
+    if (seg[0] === 'embed' && seg[1] === 'v2') return done('tiktok', seg[2] || '');
+    return null; // الروابط القصيرة vm/vt ما فيهاش رقم الفيديو
+  }
+  if (['instagram.com','www.instagram.com'].includes(host)) {
+    if (['reel','reels','p','tv'].includes(seg[0])) return done('instagram', seg[1] || '');
+    return null;
+  }
+  if (['facebook.com','www.facebook.com','m.facebook.com','web.facebook.com'].includes(host)) {
+    if (seg[0] === 'watch' || seg[0] === 'video.php') return done('facebook', u.searchParams.get('v') || '');
+    const vi = Math.max(seg.indexOf('videos'), seg.indexOf('reel'), seg.indexOf('reels'));
+    if (vi >= 0) return done('facebook', seg[vi + 1] || '');
+    return null;
+  }
+  if (host === 'fb.watch') return done('facebook', 'fbwatch:' + (seg[0] || ''));
+  return null;
+}
+
 const videoOut = (v, meId, guest = false) => ({ id: v.id, page: v.page || 'tiktok', visibility: v.visibility || 'friends', filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pubSafe(getUser(v.user_id), meId),
   likedBy: db.prepare('SELECT user_id FROM video_likes WHERE video_id=?').all(v.id)
     .map((r) => getUser(r.user_id)).filter(Boolean)
@@ -310,7 +377,8 @@ const videoOut = (v, meId, guest = false) => ({ id: v.id, page: v.page || 'tikto
       && userSettings(u).showLikes !== false)
     .map((u) => u.name),
   caption: v.caption, duration: v.duration, createdAt: v.created_at,
-  fileUrl: guest ? `/api/guest/videos/${v.id}/file` : `/api/videos/${v.id}/file`,
+  embed: (() => { const e = embedUrls(v.embed_provider, v.embed_id); return e ? { provider: v.embed_provider, ...e } : null; })(),
+  fileUrl: v.file ? (guest ? `/api/guest/videos/${v.id}/file` : `/api/videos/${v.id}/file`) : null,
   likes: db.prepare('SELECT COUNT(*) AS n FROM video_likes WHERE video_id=?').get(v.id).n,
   likedByMe: !!db.prepare('SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?').get(v.id, meId),
   comments: db.prepare('SELECT COUNT(*) AS n FROM video_comments WHERE video_id=?').get(v.id).n });
@@ -559,7 +627,7 @@ async function handleApi(req, res, url) {
       const gvFile = route.match(/^guest\/videos\/([\w-]+)\/file$/);
       if (gvFile) {
         const v = db.prepare('SELECT * FROM videos WHERE id=?').get(gvFile[1]);
-        if (!canSeeVideo(null, v)) return json(res, 404, { error: 'ما كاينش' });
+        if (!canSeeVideo(null, v) || !v.file) return json(res, 404, { error: 'ما كاينش' });
         const file = path.join(DATA_DIR, 'videos', path.basename(v.file));
         if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
         const size = fs.statSync(file).size;
@@ -1144,8 +1212,29 @@ async function handleApi(req, res, url) {
       const rows = db.prepare('SELECT * FROM videos ORDER BY created_at DESC LIMIT 100').all()
         .filter((v) => canSeeVideo(me, v) && onPage(v.page, page, 'tiktok'))
         .filter((v) => !q || v.caption.toLowerCase().includes(q)
-          || ((getUser(v.user_id) || {}).name || '').toLowerCase().includes(q));
+          || ((getUser(v.user_id) || {}).name || '').toLowerCase().includes(q)
+          || String(v.embed_provider || '').includes(q));
       return json(res, 200, { videos: rows.map((v) => videoOut(v, me.id)) });
+    }
+
+    if (route === 'videos/link' && req.method === 'POST') {
+      const body = await readBody(req);
+      const parsed = parseEmbedUrl(body.url);
+      if (!parsed) return json(res, 400, { error: 'هاد الرابط ما تعرفش عليه. لصقي رابط فيديو كامل من يوتيوب ولا تيك توك ولا إنستغرام ولا فيسبوك 🔗' });
+      const v = { id: id(), user_id: me.id,
+        caption: String(body.caption || '').trim().slice(0, 500),
+        file: '', mime: 'embed', duration: null, created_at: now(), filter: 'none',
+        page: normPage(body.page, parsed.provider), visibility: normVisibility(body.visibility),
+        embed_provider: parsed.provider, embed_id: parsed.embedId, source_url: parsed.sourceUrl };
+      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter,page,visibility,embed_provider,embed_id,source_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter, v.page, v.visibility, v.embed_provider, v.embed_id, v.source_url);
+      const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
+        WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
+      for (const f of fr) {
+        const other = f.requester_id === me.id ? f.addressee_id : f.requester_id;
+        if (!isBlocked(me.id, other)) sendTo(other, { type: 'video-new', video: videoOut(v, other), from: pub(me) });
+      }
+      return json(res, 201, { video: videoOut(v, me.id) });
     }
     if (route === 'videos' && req.method === 'POST') {
       const body = await readBody(req, 40 * 1024 * 1024);
@@ -1178,7 +1267,7 @@ async function handleApi(req, res, url) {
     const videoFile = route.match(/^videos\/([\w-]+)\/file$/);
     if (videoFile && req.method === 'GET') {
       const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoFile[1]);
-      if (!canSeeVideo(me, v)) return json(res, 404, { error: 'ما كاينش' });
+      if (!canSeeVideo(me, v) || !v.file) return json(res, 404, { error: 'ما كاينش' });
       const file = path.join(DATA_DIR, 'videos', path.basename(v.file));
       if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
       const size = fs.statSync(file).size;
@@ -1242,7 +1331,7 @@ async function handleApi(req, res, url) {
     if (videoDel && req.method === 'DELETE') {
       const v = db.prepare('SELECT * FROM videos WHERE id=?').get(videoDel[1]);
       if (!v || v.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
-      try { fs.unlinkSync(path.join(DATA_DIR, 'videos', path.basename(v.file))); } catch {}
+      if (v.file) try { fs.unlinkSync(path.join(DATA_DIR, 'videos', path.basename(v.file))); } catch {}
       db.prepare('DELETE FROM video_likes WHERE video_id=?').run(v.id);
       db.prepare('DELETE FROM video_comments WHERE video_id=?').run(v.id);
       db.prepare('DELETE FROM videos WHERE id=?').run(v.id);

@@ -232,7 +232,7 @@ let touchStartX = null, touchStartY = null;
 const mainUiEl = $('#mainUi');
 if (mainUiEl) {
   mainUiEl.addEventListener('touchstart', (e) => {
-    if (e.target.closest('input,textarea,select,video,.page-tabs,.platform-tabs,.status-strip,.video-source-tabs,.page-icon-bar')) { touchStartX = null; return; }
+    if (e.target.closest('input,textarea,select,video,iframe,.link-video-card,.page-tabs,.platform-tabs,.status-strip,.video-source-tabs,.page-icon-bar')) { touchStartX = null; return; }
     touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
   }, { passive: true });
   mainUiEl.addEventListener('touchend', (e) => {
@@ -1451,6 +1451,26 @@ document.querySelectorAll('[data-platform-videos]').forEach((b) => b.addEventLis
   guideSpeak('الفيديوهات', true);
   showTab('videos', true);
 }));
+
+// فيديو برابط 🔗: غير تضمينات رسمية من الخادم، تحقق إضافي من المضيف
+const EMBED_PREFIXES = ['https://www.youtube-nocookie.com/embed/','https://www.tiktok.com/embed/v2/',
+  'https://www.instagram.com/reel/','https://www.facebook.com/plugins/video.php?'];
+function embedHtml(v) {
+  const e = v && v.embed;
+  if (!e || !EMBED_PREFIXES.some((pre) => String(e.embedUrl || '').startsWith(pre))) return '';
+  return `<iframe class="embed-frame embed-${esc(e.provider)}" src="${esc(e.embedUrl)}" title="فيديو" loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+}
+function videoMediaHtml(v, cls = '') {
+  return v.embed ? embedHtml(v)
+    : `<video class="${cls}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>`;
+}
+function embedSourceBtn(v) {
+  return v.embed ? `<a class="embed-source" href="${esc(v.embed.sourceUrl)}" target="_blank" rel="noopener"
+    aria-label="المصدر، كيتحل برا التطبيق" title="المصدر ↗" data-speak="المصدر">↗️</a>` : '';
+}
+
 async function loadPlatformVideos(key, areaId) {
   const area = areaId ? $('#' + areaId) : $('#platformVideos-' + key);
   if (!area) return;
@@ -1458,7 +1478,7 @@ async function loadPlatformVideos(key, areaId) {
     const { videos } = await api((window.guestMode ? '/api/guest/videos?page=' : '/api/videos?page=') + key);
     area.innerHTML = videos.length ? videos.slice(0, 10).map((v) => `
       <article class="reel" data-vid="${v.id}">
-        <video src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
+        ${videoMediaHtml(v)}
         <div class="reel-info">
           <div class="friend-row" style="border:none;padding:0">${avatarHtml(v.user)}
             <div class="friend-info"><div>${esc(v.user.name)}</div></div></div>
@@ -1470,7 +1490,7 @@ async function loadPlatformVideos(key, areaId) {
           <button data-pvlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}" title="إعجاب" data-speak="إعجاب">❤️<br>${v.likes}</button>
           <button data-pvcomment="${v.id}" title="تعليقات" data-speak="تعليقات">💬<br>${v.comments}</button>
           <button data-pvshare="${v.id}" data-caption="${esc(v.caption || '')}" title="مشاركة" data-speak="مشاركة">↗️</button>
-          <button data-pvsave="${v.id}" title="حفظ" data-speak="حفظ">${v.saved ? '🔖' : '🔖'}</button>
+          <button data-pvsave="${v.id}" title="حفظ" data-speak="حفظ">🔖</button>${embedSourceBtn(v)}
         </div>
       </article>`).join('')
       : '<p class="note" style="color:#fff;padding:16px">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من صفحة تيك توك 🎬</p>';
@@ -1561,7 +1581,7 @@ async function loadVideos() {
     const feed = $('#videoFeed');
     feed.innerHTML = videos.length ? videos.map((v) => `
       <article class="reel" data-vid="${v.id}">
-        <video class="vfilter-${v.filter || 'none'}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
+        ${videoMediaHtml(v, 'vfilter-' + (v.filter || 'none'))}
         <div class="reel-info">
           <div class="friend-row" style="border:none;padding:0">
             ${avatarHtml(v.user)}
@@ -1574,7 +1594,7 @@ async function loadVideos() {
             <button data-vlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}">❤️ ${v.likes}</button>
             <button data-vcomments="${v.id}">💬 ${v.comments}</button>
             <button data-vshare="${v.id}" aria-label="بارطاجي" title="بارطاجي" data-speak="بارطاجي">↗️</button>
-            <button data-vsave="${v.id}" aria-label="حفظ" title="حفظ" data-speak="حفظ">🔖</button>
+            <button data-vsave="${v.id}" aria-label="حفظ" title="حفظ" data-speak="حفظ">🔖</button>${embedSourceBtn(v)}
             <button data-vreact="${v.id}" aria-label="تفاعل" title="تفاعل" data-speak="تفاعل">😂</button>
             ${me && v.user.id !== me.id ? `<button data-vfollow="${v.user.id}" aria-label="تبعي" title="تبعي" data-speak="تبعي">${v.following ? '✅' : '➕'}</button>
             <button data-vprofile="${v.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button>` : ''}
@@ -1624,7 +1644,7 @@ async function loadVideos() {
     }));
     feed.querySelectorAll('[data-vshare]').forEach((b) => b.addEventListener('click', async () => {
       const v = videosCache.find((x) => x.id === b.dataset.vshare);
-      const text = `شوف هاد الفيديو في تطبيق تواصل وفاء 🎬 ${v ? v.caption : ''}\n${location.origin}`;
+      const text = `شوف هاد الفيديو في تطبيق تواصل وفاء 🎬 ${v ? v.caption : ''}\n${v && v.embed ? v.embed.sourceUrl : location.origin}`;
       if (navigator.share) navigator.share({ title:'تواصل وفاء', text }).catch(() => {});
       else { await navigator.clipboard.writeText(text).catch(() => {}); toast('تنسخ الرابط 📋'); }
     }));
@@ -1705,6 +1725,36 @@ document.querySelectorAll('[data-page-video]').forEach((inp) => inp.addEventList
 const fbVideoUploadInput = $('#fbVideoUploadInput');
 if (fbVideoUploadInput) fbVideoUploadInput.addEventListener('change', (e) => {
   const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, 'facebook');
+});
+
+
+// ---------- لصقي رابط فيديو 🔗 يخدم داخل التطبيق ----------
+let linkVideoPage = 'tiktok';
+document.querySelectorAll('[data-link-video]').forEach((b) => b.addEventListener('click', () => {
+  if (window.guestMode) return;
+  linkVideoPage = b.dataset.linkVideo;
+  const visEl = linkVideoPage === 'facebook' ? $('#fbVideoVisibility')
+    : document.querySelector(`[data-page-visibility="${linkVideoPage}"]`);
+  if (visEl) $('#linkVideoVisibility').value = visEl.value;
+  $('#linkVideoBox').classList.remove('hidden');
+  guideSpeak('لصقي رابط الفيديو', true);
+  setTimeout(() => $('#linkVideoUrl').focus(), 60);
+}));
+$('#linkVideoClose').addEventListener('click', () => $('#linkVideoBox').classList.add('hidden'));
+$('#linkVideoSend').addEventListener('click', async () => {
+  const url = $('#linkVideoUrl').value.trim();
+  if (!url) return toast('لصقي الرابط أولا 🔗');
+  try {
+    await api('/api/videos/link', { method:'POST', body: JSON.stringify({
+      url, page: linkVideoPage, caption: $('#linkVideoCaption').value.trim(),
+      visibility: $('#linkVideoVisibility').value }) });
+    $('#linkVideoUrl').value = ''; $('#linkVideoCaption').value = '';
+    $('#linkVideoBox').classList.add('hidden');
+    toast('تنشر الفيديو داخل التطبيق 🔗🎬'); guideSpeak('تنشر الفيديو وغادي يخدم داخل التطبيق', true);
+    if (linkVideoPage === 'facebook') loadPlatformVideos('facebook', 'fbReels');
+    else if (linkVideoPage === 'tiktok') { loadVideos(); loadPlatformVideos('tiktok'); }
+    else loadPlatformVideos(linkVideoPage);
+  } catch (err) { toast(err.message || 'الرابط ما خدمش'); }
 });
 
 // ---------- تصفح كضيف 👀 ----------

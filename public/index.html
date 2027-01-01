@@ -122,7 +122,7 @@
       <div class="card">
         <h2 class="page-title icon-only-title" aria-label="ريلز" title="ريلز" data-speak="ريلز"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></h2>
         <select id="fbVideoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-        <label class="btn primary full">🎬➕<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <button type="button" class="btn small icon-only" data-link-video="facebook" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button><label class="btn primary full">🎬➕<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="fbReels"><p class="note">الريلز غادي يبانو هنا، قلّبي لفوق باش تشوفي اللي بعدو.</p></div>
         <p class="note tiny-note">كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول</p>
       </div>
@@ -274,6 +274,7 @@
           <button data-shortcut="scroll:videoFeed" aria-label="ليك، الفيديوهات" title="ليك" data-speak="ليك">🏠</button>
           <button data-shortcut="following" aria-label="اللي كنتابع" title="اللي كنتابع" data-speak="اللي كنتابع" data-guest-hide>👥</button>
           <button data-shortcut="click:videoUploadInput" aria-label="حط فيديو" title="حط فيديو" data-speak="حط فيديو" data-guest-hide>➕</button>
+          <button type="button" class="btn small icon-only" data-link-video="tiktok" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button>
           <button data-shortcut="notifications" aria-label="الرسائل والإشعارات" title="الرسائل والإشعارات" data-speak="الإشعارات" data-guest-hide>💬</button>
           <button data-shortcut="profile" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي" data-guest-hide>👤</button>
           <button data-shortcut="focus:videoSearchInput" aria-label="البحث" title="البحث" data-speak="البحث">🔍</button>
@@ -366,6 +367,7 @@
           <button data-shortcut="scroll:platformVideos-youtube" aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
           <a class="ext" href="https://www.youtube.com/shorts" target="_blank" rel="noopener" aria-label="شورتس، كيتحل في يوتيوب" title="شورتس ↗" data-speak="شورتس">🎬</a>
           <button data-shortcut="page-video:youtube" aria-label="حط فيديو" title="حط فيديو" data-speak="حط فيديو" data-guest-hide>➕</button>
+          <button type="button" class="btn small icon-only" data-link-video="youtube" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button>
           <button data-shortcut="notifications" aria-label="الاشتراكات والإشعارات" title="الاشتراكات والإشعارات" data-speak="الإشعارات" data-guest-hide>🔔</button>
           <button data-shortcut="page-scroll:1:savedVideosList" aria-label="المكتبة والمحفوظة" title="المكتبة" data-speak="المكتبة" data-guest-hide>📚</button>
           <button data-shortcut="profile" aria-label="القناة والملف ديالي" title="القناة ديالي" data-speak="القناة ديالي" data-guest-hide>👤</button>
@@ -383,7 +385,7 @@
           <input id="pagePostInput-youtube" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="youtube" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="youtube">➤</button>
-          <label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="youtube"></label>
+          <button type="button" class="btn small icon-only" data-link-video="youtube" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button><label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="youtube"></label>
         </div>
         <div class="page-posts-youtube"></div>
         <div class="platform-video-area" id="platformVideos-youtube"></div>
@@ -409,7 +411,7 @@
           <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="tiktok" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="tiktok">➤</button>
-          <label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="tiktok"></label>
+          <button type="button" class="btn small icon-only" data-link-video="tiktok" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button><label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="tiktok"></label>
         </div>
         <div class="page-posts-tiktok"></div>
         <div class="platform-video-area" id="platformVideos-tiktok"></div>
@@ -435,7 +437,7 @@
           <input id="pagePostInput-facebook" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="facebook" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="facebook">➤</button>
-          <label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="facebook"></label>
+          <button type="button" class="btn small icon-only" data-link-video="facebook" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button><label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="facebook"></label>
         </div>
         <div class="page-posts-facebook"></div>
         <div class="platform-video-area" id="platformVideos-facebook"></div>
@@ -457,6 +459,7 @@
           <a class="ext" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="استكشف، كيتحل في إنستغرام وقد يطلب تسجيل الدخول" title="استكشف ↗ · قد يطلب تسجيل الدخول" data-speak="استكشف">🔍</a>
           <button data-shortcut="scroll:platformVideos-instagram" aria-label="الريلز" title="الريلز" data-speak="الريلز">🎬</button>
           <button data-shortcut="focus:pagePostInput-instagram" aria-label="منشور جديد" title="منشور جديد" data-speak="منشور جديد" data-guest-hide>➕</button>
+          <button type="button" class="btn small icon-only" data-link-video="instagram" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button>
           <button data-shortcut="page:0" aria-label="الرسائل" title="الرسائل" data-speak="الرسائل" data-guest-hide>💬</button>
           <button data-shortcut="profile" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي" data-guest-hide>👤</button>
           <button data-shortcut="page-scroll:1:statusStrip" aria-label="الستوري والحالات" title="الستوري" data-speak="الستوري" data-guest-hide>⭕</button>
@@ -472,7 +475,7 @@
           <input id="pagePostInput-instagram" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="instagram" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="instagram">➤</button>
-          <label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="instagram"></label>
+          <button type="button" class="btn small icon-only" data-link-video="instagram" aria-label="لصقي رابط فيديو يخدم داخل التطبيق" title="رابط فيديو 🔗" data-speak="لصقي رابط فيديو" data-guest-hide>🔗</button><label class="btn small">🎬➕<input type="file" accept="video/*" class="hidden" data-page-video="instagram"></label>
         </div>
         <div class="page-posts-instagram"></div>
         <div class="platform-video-area" id="platformVideos-instagram"></div>
@@ -728,6 +731,20 @@
           <button id="callAcceptBtn" class="btn big primary hidden icon-only" aria-label="جاوب" title="جاوب" data-speak="جاوب">✅</button>
           <button id="callEndBtn" class="btn big danger icon-only" aria-label="قطع" title="قطع" data-speak="قطع">📴</button>
         </div>
+      </div>
+    </div>
+
+    <div id="linkVideoBox" class="ring-overlay hidden" role="dialog" aria-label="لصقي رابط فيديو">
+      <div class="ring-card link-video-card">
+        <h2 class="icon-only-title" aria-label="رابط فيديو" title="رابط فيديو" data-speak="لصقي رابط فيديو">🔗🎬</h2>
+        <input id="linkVideoUrl" type="url" dir="ltr" maxlength="2000" placeholder="https://…" aria-label="رابط الفيديو">
+        <input id="linkVideoCaption" type="text" maxlength="500" placeholder="عنوان (اختياري)" aria-label="عنوان الفيديو">
+        <select id="linkVideoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
+        <div class="ring-actions">
+          <button id="linkVideoSend" class="btn big primary icon-only" aria-label="نشر الفيديو داخل التطبيق" title="نشر" data-speak="نشر الفيديو">➤</button>
+          <button id="linkVideoClose" class="btn big icon-only" aria-label="سد" title="سد" data-speak="سد">✖️</button>
+        </div>
+        <p class="note tiny-note">يوتيوب · تيك توك · إنستغرام · فيسبوك — بعض الفيديوهات الخاصة ولا اللي مانعة التضمين ما غاديش تخدم لداخل.</p>
       </div>
     </div>
     <nav class="bottomnav">

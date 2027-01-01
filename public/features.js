@@ -166,7 +166,7 @@ async function loadSavedVideos() {
     $('#savedVideosList').innerHTML = videos.length ? videos.map((v) => `
       <div class="fav-row"><div class="fav-body">
         <span class="bubble" style="max-width:100%"><span class="msg-text">🎬 ${esc(v.caption || 'فيديو')} — من ${esc(v.user.name)}</span><button class="speak-btn">🔊</button></span>
-        <video class="vfilter-${v.filter || 'none'}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" controls preload="metadata" style="width:100%;border-radius:12px"></video>
+        ${v.embed ? embedHtml(v) + embedSourceBtn(v) : `<video class="vfilter-${v.filter || 'none'}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" controls preload="metadata" style="width:100%;border-radius:12px"></video>`}
       </div></div>`).join('')
       : '<p class="note">اضغطي 🔖 على أي فيديو باش ترجعي ليه من بعد.</p>';
   } catch {}
