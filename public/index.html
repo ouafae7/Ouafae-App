@@ -60,6 +60,7 @@
       <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="name">
     </label>
     <button id="createProfileBtn" class="btn big primary full">بدا دابا</button>
+    <button id="guestBtn" class="btn big full">تصفح كضيف 👀</button>
     <p class="note">⚠️ هاد التطبيق خاصو الإنترنت ولا الويفي باش يوصل للناس البعاد. عرض نجمة 6 ديال الواتساب بوحدو ما غاديش يخدمو.</p>
   </section>
 
@@ -104,15 +105,17 @@
       </div>
       <div class="card">
         <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg>ريلز</h2>
+        <select id="fbVideoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
         <label class="btn primary full">🎬 نشري فيديو<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="fbReels"><p class="note">الريلز غادي يبانو هنا، قلّبي لفوق باش تشوفي اللي بعدو.</p></div>
-        <p class="note tiny-note">كيتحل في فيسبوك ↗</p>
+        <p class="note tiny-note">كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول</p>
       </div>
       <div class="card">
         <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg>المنشورات</h2>
         <div class="status-add">
           <input id="postTextInput" type="text" placeholder="شنو في بالك؟ كتب منشور... #هاشتاغ" maxlength="2000">
           <button id="postTextBtn" class="btn primary small">نشر</button>
+          <select id="postVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <label class="btn small">📷 صورة<input id="postPhotoInput" type="file" accept="image/*" class="hidden"></label>
         </div>
         <div id="postsFeed"><p class="note">ما كاين حتى منشور دابا.</p></div>
@@ -250,11 +253,13 @@
         <label class="field">فلتر الفيديو ✨
           <select id="videoFilter"><option value="none">بلا فلتر</option><option value="warm">دافئ 🌅</option><option value="cool">بارد ❄️</option><option value="bw">أبيض وأسود 🎞️</option><option value="vivid">ألوان قوية 🌈</option></select>
         </label>
+        <select id="videoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
         <label class="btn primary full">🎬 نشري فيديو<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="hashtagsRow" class="hashtags-row"></div>
         <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>المنشورات</h3>
         <div class="status-add">
           <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور…" maxlength="2000">
+          <select class="vis-select" data-page-visibility="tiktok" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="tiktok">نشر</button>
         </div>
         <div class="page-posts-tiktok"></div>
@@ -311,6 +316,7 @@
                 <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg>المنشورات</h3>
         <div class="status-add">
           <input id="pagePostInput-youtube" type="text" placeholder="كتب منشور…" maxlength="2000">
+          <select class="vis-select" data-page-visibility="youtube" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="youtube">نشر</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="youtube"></label>
         </div>
@@ -330,18 +336,19 @@
           <button class="btn primary small" data-platform-search="tiktok">قلّبي 🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.tiktok.com/" target="_blank" rel="noopener" aria-label="فيديوهات تيك توك، كيتحل في تيك توك" title="كيتحل في تيك توك ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
+          <a class="btn primary icon-action" href="https://www.tiktok.com/explore" target="_blank" rel="noopener" aria-label="فيديوهات تيك توك، كيتحل في تيك توك" title="كيتحل في تيك توك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
           <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
         </div>
                 <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>المنشورات</h3>
         <div class="status-add">
           <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور…" maxlength="2000">
+          <select class="vis-select" data-page-visibility="tiktok" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="tiktok">نشر</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="tiktok"></label>
         </div>
         <div class="page-posts-tiktok"></div>
         <div class="platform-video-area" id="platformVideos-tiktok"></div>
-        <p class="note tiny-note">كيتحل في تيك توك ↗</p>
+        <p class="note tiny-note">كيتحل في تيك توك ↗ · قد يطلب تسجيل الدخول</p>
       </div>
       <div class="platform-screen hidden" id="platform-facebook">
         <div class="wa-head platform-head">
@@ -355,18 +362,19 @@
           <button class="btn primary small" data-platform-search="facebook">قلّبي 🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.facebook.com/watch/" target="_blank" rel="noopener" aria-label="فيديوهات فيسبوك، كيتحل في فيسبوك" title="كيتحل في فيسبوك ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
+          <a class="btn primary icon-action" href="https://www.facebook.com/watch/" target="_blank" rel="noopener" aria-label="فيديوهات فيسبوك، كيتحل في فيسبوك" title="كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
           <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
         </div>
                 <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg>المنشورات</h3>
         <div class="status-add">
           <input id="pagePostInput-facebook" type="text" placeholder="كتب منشور…" maxlength="2000">
+          <select class="vis-select" data-page-visibility="facebook" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="facebook">نشر</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="facebook"></label>
         </div>
         <div class="page-posts-facebook"></div>
         <div class="platform-video-area" id="platformVideos-facebook"></div>
-        <p class="note tiny-note">كيتحل في فيسبوك ↗</p>
+        <p class="note tiny-note">كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول</p>
       </div>
       <div class="platform-screen hidden" id="platform-instagram">
         <div class="wa-head platform-head">
@@ -380,18 +388,19 @@
           <button class="btn primary small" data-platform-search="instagram">قلّبي 🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.instagram.com/reels/" target="_blank" rel="noopener" aria-label="فيديوهات إنستغرام، كيتحل في إنستغرام" title="كيتحل في إنستغرام ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
+          <a class="btn primary icon-action" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="فيديوهات إنستغرام، كيتحل في إنستغرام" title="كيتحل في إنستغرام ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
           <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
         </div>
                 <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg>المنشورات</h3>
         <div class="status-add">
           <input id="pagePostInput-instagram" type="text" placeholder="كتب منشور…" maxlength="2000">
+          <select class="vis-select" data-page-visibility="instagram" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <button class="btn primary small" data-page-post="instagram">نشر</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="instagram"></label>
         </div>
         <div class="page-posts-instagram"></div>
         <div class="platform-video-area" id="platformVideos-instagram"></div>
-        <p class="note tiny-note">كيتحل في إنستغرام ↗</p>
+        <p class="note tiny-note">كيتحل في إنستغرام ↗ · قد يطلب تسجيل الدخول</p>
       </div>
     </section>
 

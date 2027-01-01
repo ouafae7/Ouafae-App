@@ -170,6 +170,7 @@ function syncPager(tab) {
   renderPageDots();
 }
 function showPage(i, silent = false) {
+  if (window.guestMode) i = Math.max(1, Math.min(5, i));
   currentPage = Math.max(0, Math.min(PAGES.length - 1, i));
   const pg = PAGES[currentPage];
   if (pg.platform) currentPlatform = pg.platform;
@@ -1414,7 +1415,7 @@ async function loadPlatformVideos(key, areaId) {
   const area = areaId ? $('#' + areaId) : $('#platformVideos-' + key);
   if (!area) return;
   try {
-    const { videos } = await api('/api/videos?page=' + key);
+    const { videos } = await api((window.guestMode ? '/api/guest/videos?page=' : '/api/videos?page=') + key);
     area.innerHTML = videos.length ? videos.slice(0, 10).map((v) => `
       <article class="reel" data-vid="${v.id}">
         <video src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
@@ -1515,7 +1516,7 @@ document.querySelectorAll('#videoSourceTabs button').forEach((b) => b.addEventLi
 }));
 async function loadVideos() {
   try {
-    const { videos } = await api('/api/videos?page=tiktok' + (videoQuery ? '&q=' + encodeURIComponent(videoQuery) : ''));
+    const { videos } = await api((window.guestMode ? '/api/guest/videos?page=tiktok' : '/api/videos?page=tiktok') + (videoQuery ? '&q=' + encodeURIComponent(videoQuery) : ''));
     videosCache = videos;
     const feed = $('#videoFeed');
     feed.innerHTML = videos.length ? videos.map((v) => `
@@ -1535,9 +1536,9 @@ async function loadVideos() {
             <button data-vshare="${v.id}">↗️ بارطاجي</button>
             <button data-vsave="${v.id}">${v.saved ? '🔖 محفوظ' : '🔖 حفظ'}</button>
             <button data-vreact="${v.id}">😂 تفاعل</button>
-            ${v.user.id !== me.id ? `<button data-vfollow="${v.user.id}">${v.following ? '✅ كتتبعيه' : '➕ تبعي'}</button>
+            ${me && v.user.id !== me.id ? `<button data-vfollow="${v.user.id}">${v.following ? '✅ كتتبعيه' : '➕ تبعي'}</button>
             <button data-vprofile="${v.user.id}">👤 الملف</button>` : ''}
-            ${v.user.id === me.id ? `<button data-vdel="${v.id}">🗑️ حذف</button>` : ''}
+            ${me && v.user.id === me.id ? `<button data-vdel="${v.id}">🗑️ حذف</button>` : ''}
           </div>
           <div class="reel-comments hidden" id="vcomments-${v.id}"></div>
         </div>
@@ -1594,7 +1595,7 @@ async function toggleVideoComments(vid) {
   const box = $('#vcomments-' + vid);
   if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
   try {
-    const { comments } = await api(`/api/videos/${vid}/comments`);
+    const { comments } = await api(window.guestMode ? `/api/guest/videos/${vid}/comments` : `/api/videos/${vid}/comments`);
     box.innerHTML = comments.map((c) => `
       <div class="fav-row"><div class="fav-body">
         <b>${esc(c.user.name)}</b>
@@ -1636,7 +1637,7 @@ $('#videoUploadInput').addEventListener('change', async (e) => {
     if (duration && duration > 185) return toast('الفيديو طويل بزاف، أقصى حد 3 دقائق');
     await api('/api/videos', { method:'POST', body: JSON.stringify({
       videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4',
-      duration, page:'tiktok', caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none' }) });
+      duration, page:'tiktok', caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none', visibility: ($('#videoVisibility') || {}).value || 'friends' }) });
     $('#videoCaptionInput').value = '';
     toast('تنشر الفيديو 🎬'); guideSpeak('تنشر الفيديو ديالك', true);
     loadVideos();
@@ -1648,8 +1649,11 @@ async function uploadPageVideo(file, page) {
   if (file.size > 25 * 1024 * 1024) return toast('الفيديو كبير بزاف، أقصى حد 25 ميغا');
   toast('كنصيفط الفيديو… 🎬');
   try {
+    const visEl = page === 'facebook' ? $('#fbVideoVisibility')
+      : document.querySelector(`[data-page-visibility="${page}"]`);
     await api('/api/videos', { method:'POST', body: JSON.stringify({
-      videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4', page, caption: '' }) });
+      videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4', page, caption: '',
+      visibility: (visEl || {}).value || 'friends' }) });
     toast('تنشر الفيديو في الصفحة 🎬'); guideSpeak('تنشر الفيديو ديالك في الصفحة', true);
     if (page === 'facebook') loadPlatformVideos('facebook', 'fbReels');
     else loadPlatformVideos(page);
@@ -1661,6 +1665,19 @@ document.querySelectorAll('[data-page-video]').forEach((inp) => inp.addEventList
 const fbVideoUploadInput = $('#fbVideoUploadInput');
 if (fbVideoUploadInput) fbVideoUploadInput.addEventListener('change', (e) => {
   const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, 'facebook');
+});
+
+// ---------- تصفح كضيف 👀 ----------
+window.guestMode = false;
+const guestBtn = $('#guestBtn');
+if (guestBtn) guestBtn.addEventListener('click', () => {
+  window.guestMode = true;
+  document.body.classList.add('guest');
+  $('#onboarding').classList.add('hidden');
+  $('#mainUi').classList.remove('hidden');
+  guideSpeak('مرحبا بيك كضيف، كتشوف غير المنشورات والفيديوهات العامة', true);
+  showPage(1, true);
+  if (window.loadPosts) loadPosts();
 });
 
 // ---------- boot ----------

@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS chat_settings(pair_key TEXT PRIMARY KEY,disappear_ms 
   addCol('statuses','audience','TEXT'); addCol('videos','filter','TEXT');
   addCol('users','last_seen','INTEGER'); addCol('video_likes','reaction','TEXT');
   addCol('videos','page','TEXT'); addCol('posts','page','TEXT');
+  addCol('videos','visibility','TEXT'); addCol('posts','visibility','TEXT');
 }
 
 const id = () => crypto.randomUUID();
@@ -298,22 +299,26 @@ const groupMsgOut = (m) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
 const userSettings = (u) => { try { return JSON.parse((u && u.settings) || '{}'); } catch { return {}; } };
 const PAGE_KEYS = ['facebook','tiktok','instagram','youtube'];
 const normPage = (p, dflt) => PAGE_KEYS.includes(p) ? p : dflt;
+const normVisibility = (v) => v === 'public' ? 'public' : 'friends';
+const pubSafe = (u, meId) => { const p = pub(u); if (p && !meId) delete p.code; return p; };
 const onPage = (rowPage, page, dflt) => !page || (rowPage || dflt) === page;
-const videoOut = (v, meId) => ({ id: v.id, page: v.page || 'tiktok', filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pub(getUser(v.user_id)),
+const videoOut = (v, meId, guest = false) => ({ id: v.id, page: v.page || 'tiktok', visibility: v.visibility || 'friends', filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pubSafe(getUser(v.user_id), meId),
   likedBy: db.prepare('SELECT user_id FROM video_likes WHERE video_id=?').all(v.id)
     .map((r) => getUser(r.user_id)).filter(Boolean)
     .filter((u) => u.id !== meId && areFriends(meId, u.id) && !isBlocked(meId, u.id)
       && userSettings(u).showLikes !== false)
     .map((u) => u.name),
   caption: v.caption, duration: v.duration, createdAt: v.created_at,
-  fileUrl: `/api/videos/${v.id}/file`,
+  fileUrl: guest ? `/api/guest/videos/${v.id}/file` : `/api/videos/${v.id}/file`,
   likes: db.prepare('SELECT COUNT(*) AS n FROM video_likes WHERE video_id=?').get(v.id).n,
   likedByMe: !!db.prepare('SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?').get(v.id, meId),
   comments: db.prepare('SELECT COUNT(*) AS n FROM video_comments WHERE video_id=?').get(v.id).n });
 function canSeeVideo(me, v) {
   if (!v) return false;
+  if (!me) return v.visibility === 'public';
   if (v.user_id === me.id) return true;
-  return areFriends(me.id, v.user_id) && !isBlocked(me.id, v.user_id);
+  if (isBlocked(me.id, v.user_id)) return false;
+  return v.visibility === 'public' || areFriends(me.id, v.user_id);
 }
 
 // ---------- الحالات (ستوري 24 ساعة) والمفضلة ----------
@@ -349,10 +354,11 @@ function notify(userId, type, text, refId) {
     .run(n.id, n.user_id, n.type, n.text, n.ref_id, n.created_at);
   sendTo(userId, { type: 'notification', notification: { id: n.id, type, text, refId: n.ref_id, createdAt: n.created_at } });
 }
-const canSeePost = (me, post) => !!post && (post.user_id === me.id ||
-  (areFriends(me.id, post.user_id) && !isBlocked(me.id, post.user_id)));
-const postOut = (post, meId) => ({ id: post.id, page: post.page || 'facebook', user: pub(getUser(post.user_id)), text: post.text,
-  photoUrl: post.photo_file ? `/api/posts/${post.id}/photo` : null, sharedFrom: post.shared_from || null,
+const canSeePost = (me, post) => !!post && (!me ? post.visibility === 'public'
+  : post.user_id === me.id || (!isBlocked(me.id, post.user_id) &&
+    (post.visibility === 'public' || areFriends(me.id, post.user_id))));
+const postOut = (post, meId, guest = false) => ({ id: post.id, page: post.page || 'facebook', visibility: post.visibility || 'friends', user: pubSafe(getUser(post.user_id), meId), text: post.text,
+  photoUrl: post.photo_file ? (guest ? `/api/guest/posts/${post.id}/photo` : `/api/posts/${post.id}/photo`) : null, sharedFrom: post.shared_from || null,
   createdAt: post.created_at,
   reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY reaction').all(post.id),
   myReaction: (db.prepare('SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=?').get(post.id, meId) || {}).reaction || null,
@@ -526,6 +532,75 @@ async function handleApi(req, res, url) {
       if (adminAsstAudio && req.method === 'GET') return serveAssistantAudio(res, adminAsstAudio[1], null);
       return json(res, 404, { error: 'ما كاينش' });
     }
+
+
+    // ---------- تصفح كضيف 👀: غير العام 🌍، قراءة فقط ----------
+    if (route.startsWith('guest/') && req.method === 'GET') {
+      const page = normPage(url.searchParams.get('page'), null);
+      if (route === 'guest/posts') {
+        const rows = db.prepare("SELECT * FROM posts WHERE visibility='public' ORDER BY created_at DESC LIMIT 100").all()
+          .filter((post) => onPage(post.page, page, 'facebook'));
+        return json(res, 200, { posts: rows.map((post) => postOut(post, null, true)) });
+      }
+      if (route === 'guest/videos') {
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const rows = db.prepare("SELECT * FROM videos WHERE visibility='public' ORDER BY created_at DESC LIMIT 100").all()
+          .filter((v) => onPage(v.page, page, 'tiktok'))
+          .filter((v) => !q || v.caption.toLowerCase().includes(q)
+            || ((getUser(v.user_id) || {}).name || '').toLowerCase().includes(q));
+        return json(res, 200, { videos: rows.map((v) => videoOut(v, null, true)) });
+      }
+      const gvFile = route.match(/^guest\/videos\/([\w-]+)\/file$/);
+      if (gvFile) {
+        const v = db.prepare('SELECT * FROM videos WHERE id=?').get(gvFile[1]);
+        if (!canSeeVideo(null, v)) return json(res, 404, { error: 'ما كاينش' });
+        const file = path.join(DATA_DIR, 'videos', path.basename(v.file));
+        if (!fs.existsSync(file)) return json(res, 404, { error: 'ما كاينش' });
+        const size = fs.statSync(file).size;
+        const range = req.headers.range;
+        if (range) {
+          const m = /bytes=(\d+)-(\d*)/.exec(range);
+          if (m) {
+            const start = Number(m[1]);
+            const end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+            if (start > end || start >= size) {
+              res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end();
+            }
+            res.writeHead(206, { 'Content-Type': v.mime || 'video/mp4',
+              'Content-Range': `bytes ${start}-${end}/${size}`,
+              'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+            return fs.createReadStream(file, { start, end }).pipe(res);
+          }
+        }
+        res.writeHead(200, { 'Content-Type': v.mime || 'video/mp4',
+          'Accept-Ranges': 'bytes', 'Content-Length': size });
+        return fs.createReadStream(file).pipe(res);
+      }
+      const gpPhoto = route.match(/^guest\/posts\/([\w-]+)\/photo$/);
+      if (gpPhoto) {
+        const post = db.prepare('SELECT * FROM posts WHERE id=?').get(gpPhoto[1]);
+        if (!canSeePost(null, post) || !post.photo_file) return json(res, 404, { error: 'ما كاينش' });
+        return servePhotoFile(res, post.photo_file, 'image/jpeg');
+      }
+      const gvComments = route.match(/^guest\/videos\/([\w-]+)\/comments$/);
+      if (gvComments) {
+        const v = db.prepare('SELECT * FROM videos WHERE id=?').get(gvComments[1]);
+        if (!canSeeVideo(null, v)) return json(res, 404, { error: 'ما كاينش' });
+        const rows = db.prepare('SELECT * FROM video_comments WHERE video_id=? ORDER BY created_at ASC LIMIT 200').all(v.id);
+        return json(res, 200, { comments: rows.map((c) => ({ id: c.id,
+          user: pubSafe(getUser(c.user_id), null), text: c.text, createdAt: c.created_at })) });
+      }
+      const gpComments = route.match(/^guest\/posts\/([\w-]+)\/comments$/);
+      if (gpComments) {
+        const post = db.prepare('SELECT * FROM posts WHERE id=?').get(gpComments[1]);
+        if (!canSeePost(null, post)) return json(res, 404, { error: 'ما كاينش' });
+        const rows = db.prepare('SELECT * FROM post_comments WHERE post_id=? ORDER BY created_at ASC LIMIT 200').all(post.id);
+        return json(res, 200, { comments: rows.map((c) => ({ id: c.id,
+          user: pubSafe(getUser(c.user_id), null), text: c.text, createdAt: c.created_at })) });
+      }
+      return json(res, 404, { error: 'ما كاينش' });
+    }
+    if (route.startsWith('guest/')) return json(res, 401, { error: 'الضيف كيتصفح غير، خاص حساب باش تنشر ولا تهضر' });
 
     const me = auth(req, url);
     if (!me) return json(res, 401, { error: 'خاصك تسجل الدخول' });
@@ -1083,8 +1158,9 @@ async function handleApi(req, res, url) {
       fs.writeFileSync(path.join(DATA_DIR, 'videos', v.file), buf);
       v.filter = ['warm','cool','bw','vivid'].includes(body.filter) ? body.filter : 'none';
       v.page = normPage(body.page, 'tiktok');
-      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter,page) VALUES (?,?,?,?,?,?,?,?,?)')
-        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter, v.page);
+      v.visibility = normVisibility(body.visibility);
+      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter,page,visibility) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter, v.page, v.visibility);
       const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
         WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
       for (const f of fr) {
@@ -1186,9 +1262,9 @@ async function handleApi(req, res, url) {
       }
       if (!text && !photoFile) return json(res, 400, { error: 'المنشور خاوي' });
       const post = { id: id(), user_id: me.id, text, photo_file: photoFile,
-        shared_from: null, created_at: now(), page: normPage(body.page, 'facebook') };
-      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page) VALUES (?,?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at, post.page);
+        shared_from: null, created_at: now(), page: normPage(body.page, 'facebook'), visibility: normVisibility(body.visibility) };
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility) VALUES (?,?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at, post.page, post.visibility);
       for (const uid of friendIds(me.id))
         if (!isBlocked(me.id, uid)) sendTo(uid, { type: 'post-new', post: postOut(post, uid), from: pub(me) });
       return json(res, 201, { post: postOut(post, me.id) });
@@ -1249,9 +1325,9 @@ async function handleApi(req, res, url) {
       const orig = db.prepare('SELECT * FROM posts WHERE id=?').get(postShare[1]);
       if (!canSeePost(me, orig)) return json(res, 404, { error: 'ما كاينش' });
       const post = { id: id(), user_id: me.id, text: orig.text, photo_file: orig.photo_file,
-        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now(), page: orig.page || 'facebook' };
-      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page) VALUES (?,?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at, post.page);
+        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now(), page: orig.page || 'facebook', visibility: orig.visibility || 'friends' };
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility) VALUES (?,?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at, post.page, post.visibility);
       return json(res, 201, { post: postOut(post, me.id) });
     }
     const postDel = route.match(/^posts\/([\w-]+)$/);

@@ -15,9 +15,9 @@ check('youtube search url', PLATFORMS.youtube.search(q) === 'https://www.youtube
 check('tiktok search url', PLATFORMS.tiktok.search(q) === 'https://www.tiktok.com/search?q=' + enc);
 check('facebook videos search url', PLATFORMS.facebook.search(q) === 'https://www.facebook.com/search/videos/?q=' + enc);
 check('instagram search url', PLATFORMS.instagram.search(q) === 'https://www.instagram.com/explore/search/keyword/?q=' + enc);
-check('tiktok open url', PLATFORMS.tiktok.open() === 'https://www.tiktok.com/');
+check('tiktok open url public explore', PLATFORMS.tiktok.open() === 'https://www.tiktok.com/explore');
 check('facebook watch url', PLATFORMS.facebook.open() === 'https://www.facebook.com/watch/');
-check('instagram reels url', PLATFORMS.instagram.open() === 'https://www.instagram.com/reels/');
+check('instagram explore url', PLATFORMS.instagram.open() === 'https://www.instagram.com/explore/');
 check('query trimmed+encoded', PLATFORMS.google.search('  a b&c ') === 'https://www.google.com/search?q=a%20b%26c');
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -30,13 +30,13 @@ for (const key of ['google','youtube','tiktok','facebook','instagram']) {
 }
 check('platforms tab + nav', html.includes('id="tab-platforms"') && html.includes('data-tab="platforms"'));
 check('google quick kinds', ['search','images','videos','news'].every((k) => html.includes(`data-google-kind="${k}"`)));
-check('honest tiny labels', ['يوتيوب','تيك توك','فيسبوك','إنستغرام','جوجل'].every((n)=>html.includes(`كيتحل في ${n} ↗`)) && !html.includes('ما كيخليش الفيديوهات'));
+check('honest tiny labels', ['يوتيوب','تيك توك','فيسبوك','إنستغرام','جوجل'].every((n)=>html.includes(`كيتحل في ${n} ↗`)) && html.includes('قد يطلب تسجيل الدخول') && !html.includes('ما كيخليش الفيديوهات'));
 check('platform sections like chats', html.includes('platform-screen') && html.includes('data-platform-tab="youtube"') && app.includes('function showPlatform'));
 check('section video areas', ['youtube','tiktok','facebook','instagram'].every((k) => html.includes(`id="platformVideos-${k}"`) && app.includes('loadPlatformVideos')));
 check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('>الفيديوهات</span>'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v18 + platforms cached', sw.includes("wafaa-v18") && sw.includes('/platforms.js'));
+check('sw v19 + platforms cached', sw.includes("wafaa-v19") && sw.includes('/platforms.js'));
 check('no games added', !html.includes('ألعاب 🎮'));
 check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
 check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));

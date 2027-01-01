@@ -6,7 +6,7 @@ let closeFriendIds = new Set();
 
 async function loadPosts() {
   try {
-    const { posts } = await api('/api/posts?page=facebook');
+    const { posts } = await api(window.guestMode ? '/api/guest/posts?page=facebook' : '/api/posts?page=facebook');
     $('#postsFeed').innerHTML = posts.length ? posts.map(postHtml).join('')
       : '<p class="note">ما كاين حتى منشور دابا. كتبي أول منشور 📝</p>';
   } catch {}
@@ -25,14 +25,14 @@ function postHtml(post) {
       <button data-postcomments="${post.id}">💬 ${post.comments}</button>
       <button data-postsave="${post.id}">${post.saved ? '🔖 محفوظ' : '🔖 حفظ'}</button>
       <button data-postshare="${post.id}">↗️ بارطاجي</button>
-      ${post.user.id === me.id ? `<button data-postdel="${post.id}">🗑️ حذف</button>` : ''}
+      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}">🗑️ حذف</button>` : ''}
     </div>
     <div class="reel-comments hidden" id="pcomments-${post.id}"></div>
   </article>`;
 }
 async function publishPost(payload) {
   try {
-    await api('/api/posts', { method:'POST', body: JSON.stringify({ page:'facebook', ...payload }) });
+    await api('/api/posts', { method:'POST', body: JSON.stringify({ page:'facebook', visibility: ($('#postVisibility') || {}).value || 'friends', ...payload }) });
     toast('تنشر المنشور 📝'); guideSpeak('تنشر المنشور ديالك', true); loadPosts();
   } catch (e) { toast(e.message); }
 }
@@ -218,7 +218,7 @@ document.addEventListener('click', async (e) => {
     } else if (b.dataset.postcomments) {
       const box = $('#pcomments-' + b.dataset.postcomments);
       if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
-      const { comments } = await api(`/api/posts/${b.dataset.postcomments}/comments`);
+      const { comments } = await api(window.guestMode ? `/api/guest/posts/${b.dataset.postcomments}/comments` : `/api/posts/${b.dataset.postcomments}/comments`);
       box.innerHTML = comments.map((c) => `<div class="fav-row"><div class="fav-body"><b>${esc(c.user.name)}</b>
         <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn">🔊</button></span></div></div>`).join('')
         || '<p class="note">ما كاين حتى تعليق 💬</p>';
@@ -396,7 +396,7 @@ window.onExtraWs = async (m) => {
 // منشورات كل صفحة بوحدها
 async function loadPagePosts(page) {
   try {
-    const { posts } = await api('/api/posts?page=' + page);
+    const { posts } = await api((window.guestMode ? '/api/guest/posts?page=' : '/api/posts?page=') + page);
     document.querySelectorAll('.page-posts-' + page).forEach((box) => {
       box.innerHTML = posts.length ? posts.map(postHtml).join('')
         : '<p class="note">ما كاين حتى منشور في هاد الصفحة دابا 📝</p>';
@@ -410,7 +410,8 @@ document.querySelectorAll('[data-page-post]').forEach((b) => b.addEventListener(
   const text = input ? input.value.trim() : '';
   if (!text) return toast('كتب المنشور أولاً');
   try {
-    await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page }) });
+    const visEl = document.querySelector(`[data-page-visibility="${page}"]`);
+    await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page, visibility: (visEl || {}).value || 'friends' }) });
     if (input) input.value = '';
     toast('تنشر المنشور في الصفحة 📝'); guideSpeak('تنشر المنشور ديالك في الصفحة', true);
     loadPagePosts(page); if (page === 'facebook') loadPosts();

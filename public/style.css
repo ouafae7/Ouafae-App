@@ -277,3 +277,12 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .platform-actions{align-items:center}
 .tiny-note{font-size:.78rem;margin:6px 2px;opacity:.85}
 .external-video-card{gap:10px;padding:10px 12px}
+
+/* تصفح كضيف: قراءة فقط */
+.vis-select{font:inherit;font-weight:800;border:2px solid var(--primary-light);border-radius:999px;padding:8px 10px;background:var(--card);color:var(--ink)}
+body.guest .bottomnav [data-tab="chat"],body.guest .bottomnav [data-tab="assistants"],
+body.guest .bottomnav [data-tab="code"],body.guest .bottomnav [data-tab="settings"],
+body.guest .page-tabs [data-page="0"],body.guest .page-tabs [data-page="6"],body.guest .page-tabs [data-page="7"],
+body.guest #notifBtn,body.guest #myProfileBtn,body.guest .status-add,body.guest .vis-select,
+body.guest #statusAudience,body.guest .talk-card,body.guest [data-goto-tab="code"],
+body.guest .reel-actions,body.guest [data-profile]{display:none!important}

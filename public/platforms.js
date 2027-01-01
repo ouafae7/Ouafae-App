@@ -17,7 +17,7 @@
     tiktok: {
       name: 'تيك توك', icon: '🎵',
       search: (q) => 'https://www.tiktok.com/search?q=' + enc(q),
-      open: () => 'https://www.tiktok.com/',
+      open: () => 'https://www.tiktok.com/explore',
     },
     facebook: {
       name: 'فيسبوك', icon: '👍',
@@ -27,7 +27,7 @@
     instagram: {
       name: 'إنستغرام', icon: '📸',
       search: (q) => 'https://www.instagram.com/explore/search/keyword/?q=' + enc(q),
-      open: () => 'https://www.instagram.com/reels/',
+      open: () => 'https://www.instagram.com/explore/',
     },
   };
   root.PLATFORMS = PLATFORMS;
