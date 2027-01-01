@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'classic',
   autoplay:true, voiceGuide:true, vibration:true, notifications:false, acceptRequests:true,
-  voiceEffect:'natural', chatBg:'default', night:false, pinned:[], showLikes:true };
+  voiceEffect:'natural', chatBg:'default', night:false, pinned:[], showLikes:true, readReceipts:true };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
 let state = { friends:[], incoming:[], outgoing:[], blocked:[] };
@@ -23,6 +23,53 @@ async function api(path, opts = {}) {
   return data;
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------- متصل/آخر ظهور + علامات ✓✓ + بادجات حمراء 🔴 ----------
+function presenceText(online, lastSeen) {
+  if (online) return '🟢 متصل الآن';
+  if (lastSeen) return '⚪ غير متصل · آخر ظهور ' + new Date(lastSeen).toLocaleString('ar-MA');
+  return '⚪ غير متصل';
+}
+const TICK_LABEL = { sent:'تصيفطات ✓', delivered:'وصلات ✓✓', read:'تقرأت ✓✓ زرقاء' };
+function ticksHtml(status) {
+  const st = TICK_LABEL[status] ? status : 'sent';
+  const label = TICK_LABEL[st];
+  return `<span class="ticks ticks-${st}" role="img" aria-label="${label}" title="${label}" data-speak="${label}">${st === 'sent' ? '✓' : '✓✓'}</span>`;
+}
+function setTicksIn(boxSel, status) {
+  document.querySelectorAll(boxSel + ' .ticks').forEach((t) => {
+    if (status === 'delivered' && !t.classList.contains('ticks-sent')) return;
+    t.className = 'ticks ticks-' + status;
+    t.textContent = status === 'sent' ? '✓' : '✓✓';
+    t.title = TICK_LABEL[status]; t.dataset.speak = TICK_LABEL[status];
+    t.setAttribute('aria-label', TICK_LABEL[status]);
+  });
+}
+const BADGE_NAMES = { whatsapp:'واتساب', facebook:'فيسبوك', tiktok:'تيك توك', instagram:'إنستغرام',
+  youtube:'يوتيوب', google:'جوجل', assistants:'المساعدون', settings:'الإعدادات' };
+let lastBadges = {};
+function renderBadges(badges, announce) {
+  if (!badges) return;
+  const grew = [];
+  for (const [key, n] of Object.entries(badges)) {
+    document.querySelectorAll(`[data-badge="${key}"]`).forEach((el) => {
+      el.textContent = n > 99 ? '99+' : String(n || '');
+      el.classList.toggle('hidden', !n);
+    });
+    const btn = document.querySelector(`[data-badge="${key}"]`)?.closest('button');
+    if (btn && BADGE_NAMES[key])
+      btn.dataset.speak = n ? `${BADGE_NAMES[key]}، عندك ${n} جديد` : BADGE_NAMES[key];
+    if (announce && n > (lastBadges[key] || 0) && BADGE_NAMES[key])
+      grew.push(`${BADGE_NAMES[key]}: ${n} جديد`);
+  }
+  lastBadges = { ...badges };
+  if (grew.length) guideSpeak(grew.join('، '), true);
+}
+async function refreshBadges(announce = false) {
+  if (!me || window.guestMode) return;
+  try { const { badges } = await api('/api/badges'); renderBadges(badges, announce); } catch {}
+}
+window.refreshBadges = refreshBadges; window.renderBadges = renderBadges;
+setInterval(() => refreshBadges(true), 30000);
 const vibrate = (p) => { if (settings.vibration && navigator.vibrate) navigator.vibrate(p); };
 function notify(title, body) {
   if (settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.hidden)
@@ -43,6 +90,7 @@ function applySettings() {
   renderMyAvatar();
   $('#setNotifications').checked = settings.notifications;
   $('#setAcceptRequests').checked = settings.acceptRequests;
+  const rr = $('#setReadReceipts'); if (rr) rr.checked = settings.readReceipts !== false;
 }
 let saveTimer = null;
 function saveSettings() {
@@ -60,7 +108,7 @@ async function refreshState() {
     localStorage.setItem('wafaa_font_small_v4', '1');
     if (settings.fontSize !== 'small') { settings.fontSize = 'small'; saveSettings(); }
   }
-  applySettings(); renderAll();
+  applySettings(); renderAll(); if (state.badges) renderBadges(state.badges, false);
   if (me && !welcomeDone) {
     welcomeDone = true;
     welcomePending = `مرحبا بيك ${me.name}`;
@@ -69,10 +117,11 @@ async function refreshState() {
     }
   }
 }
-function avatarHtml(u) {
-  if (u && u.avatar && u.avatar.startsWith('data:image')) return `<div class="avatar"><img src="${u.avatar}" alt=""></div>`;
-  if (u && u.avatar && u.avatar.startsWith('emoji:')) return `<div class="avatar">${esc(u.avatar.slice(6))}</div>`;
-  return `<div class="avatar">${esc((u && u.name || '؟').slice(0,1))}</div>`;
+function avatarHtml(u, online) {
+  const dot = online ? '<span class="online-dot" aria-label="متصل" title="متصل"></span>' : '';
+  if (u && u.avatar && u.avatar.startsWith('data:image')) return `<div class="avatar"><img src="${u.avatar}" alt="">${dot}</div>`;
+  if (u && u.avatar && u.avatar.startsWith('emoji:')) return `<div class="avatar">${esc(u.avatar.slice(6))}${dot}</div>`;
+  return `<div class="avatar">${esc((u && u.name || '؟').slice(0,1))}${dot}</div>`;
 }
 function renderMyAvatar() {
   const el = $('#myAvatarPreview'); if (!el || !me) return;
@@ -82,9 +131,9 @@ function renderMyAvatar() {
 function friendRow(f, withActions = true) {
   const u = f.user;
   return `<div class="friend-row">
-    ${avatarHtml(u)}
+    ${avatarHtml(u, f.online)}
     <div class="friend-info"><div>${esc(u.name)}</div>
-    <div class="${f.online ? 'online' : 'offline'}">${f.online ? '🟢 متصل الآن' : (u.lastSeen ? 'آخر ظهور ' + new Date(u.lastSeen).toLocaleString('ar-MA') : 'غير متصل')}</div></div>
+    <div class="presence-line ${f.online ? 'online' : 'offline'}" data-speak="${esc(u.name)} ${f.online ? 'متصل الآن' : 'غير متصل'}" title="${f.online ? 'متصل الآن' : 'غير متصل'}">${presenceText(f.online, u.lastSeen)}</div></div>
     ${withActions ? `<button class="btn ring-btn icon-only" data-ring="${u.id}" aria-label="صوني" title="صوني" data-speak="صوني">📞</button>
     <button class="btn icon-only" data-chat="${u.id}" aria-label="محادثة" title="محادثة" data-speak="محادثة">💬</button>
     <button class="btn icon-only vocal-btn" data-talk="${u.id}" aria-label="مقطع صوتي" title="مقطع صوتي" data-speak="مقطع صوتي">🎙️</button>
@@ -188,6 +237,12 @@ function showPage(i, silent = false) {
   if (pg.name === 'تيك توك' && window.loadPagePosts) loadPagePosts('tiktok');
   renderPageDots();
   if (!silent) guideSpeak(`صفحة ${pg.name}`, true);
+  // فتح الصفحة كيمسح البادجة الحمراء ديالها (واتساب/المساعدون: حتى تتقرا المحادثة)
+  const badgeKey = pg.theme;
+  if (me && !window.guestMode && ['facebook','tiktok','instagram','youtube','google'].includes(badgeKey))
+    api('/api/badges/seen', { method:'POST', body: JSON.stringify({ page: badgeKey }) })
+      .then((r) => renderBadges(r.badges, false)).catch(()=>{});
+  else if (me && !window.guestMode) refreshBadges(false);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => showPage(Number(b.dataset.page))));
@@ -247,17 +302,32 @@ if (mainUiEl) {
 renderPageDots();
 
 // ---------- chat ----------
+function updateChatPresence() {
+  const el = $('#chatPresence'); if (!el || !chatFriend) return;
+  const f = state.friends.find((x) => x.user.id === chatFriend.id);
+  const online = f ? f.online : chatFriend.online;
+  const lastSeen = (f && f.user.lastSeen) || chatFriend.lastSeen;
+  el.textContent = presenceText(online, lastSeen);
+  el.className = 'note presence-line ' + (online ? 'online' : 'offline');
+  el.dataset.speak = `${chatFriend.name} ${online ? 'متصل الآن' : 'غير متصل'}`;
+  el.title = el.dataset.speak;
+}
+window.updateChatPresence = updateChatPresence;
 async function openChat(user) {
-  chatFriend = user; showTab('chat', true); guideSpeak(`محادثة مع ${user.name}`);
+  chatFriend = user; showTab('chat', true);
+  const f0 = state.friends.find((x) => x.user.id === user.id);
+  guideSpeak(`محادثة مع ${user.name}، ${f0 && f0.online ? 'متصل الآن' : 'غير متصل'}`);
   $('#chatBox').classList.remove('hidden');
   $('#chatTitle').textContent = user.name;
+  updateChatPresence();
   const { messages } = await api('/api/messages/' + user.id);
   $('#messages').innerHTML = messages.map(msgHtml).join('') || '<p class="note">بداو المحادثة 👋</p>';
-  scrollMessages();
+  scrollMessages(); refreshBadges(false);
 }
 const starBtn = (kind, text, audioUrl, fromName, key) =>
   `<button class="star-btn" title="حفظ في المفضلة" data-favkind="${kind}" data-favtext="${esc(text || '')}" data-favaudio="${esc(audioUrl || '')}" data-favfrom="${esc(fromName || '')}" data-favkey="${esc(key)}" data-speak="حفظ في المفضلة">⭐</button>`;
 function msgHtml(m) {
+  const ticks = (m.fromId === me.id && m.type !== 'deleted') ? ticksHtml(m.status) : '';
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const fromName = m.fromId === me.id ? 'أنا' : (chatFriend ? chatFriend.name : '');
   const delBtn = m.fromId === me.id ? `<button class="del-btn" title="حذف للجميع" data-delkind="chat" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
@@ -265,15 +335,15 @@ function msgHtml(m) {
   const reacts = m.reactions && m.reactions.length ? `<span class="msg-reactions">${m.reactions.map((r) => esc(r.reaction)).join('')}</span>` : '';
   const quote = m.replyTo ? '<div class="quote">↩️ رد على رسالة</div>' : '';
   if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-mid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
+    return `<div class="bubble deleted-bubble" data-mid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${m.viewOnce ? '👁️ صورة مرة وحدة. ' : ''}${esc(m.text || '')}</span>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${extraBtns}${delBtn}${reacts}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${m.viewOnce ? '👁️ صورة مرة وحدة. ' : ''}${esc(m.text || '')}</span>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${extraBtns}${delBtn}${reacts}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'msg:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble sticker-bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'msg:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
   const inner = m.type === 'voice'
     ? `<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, fromName, 'msg:' + m.id)}${delBtn}`
     : `<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${delBtn}`;
-  return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${quote}${inner}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${quote}${inner}<span class="time">${time}${ticks}</span></div>`;
 }
 function appendMessage(m) {
   if (!chatFriend || (m.fromId !== chatFriend.id && m.toId !== chatFriend.id)) return;
@@ -281,6 +351,12 @@ function appendMessage(m) {
   const box = $('#messages');
   if (box.querySelector('.note')) box.innerHTML = '';
   box.insertAdjacentHTML('beforeend', msgHtml(m)); scrollMessages();
+  if (m.fromId === chatFriend.id && !$('#chatBox').classList.contains('hidden')) {
+    clearTimeout(appendMessage._rt);
+    appendMessage._rt = setTimeout(() => api('/api/messages/read', { method:'POST',
+      body: JSON.stringify({ friendId: chatFriend.id }) })
+      .then((r) => renderBadges(r.badges, false)).catch(()=>{}), 400);
+  }
 }
 function scrollMessages() { const b = $('#messages'); b.scrollTop = b.scrollHeight; }
 $('#sendMsgBtn').addEventListener('click', sendText);
@@ -499,24 +575,38 @@ function connectWs() {
     setTimeout(connectWs, Math.min(15000, 1000 * ++wsRetry)); };
   ws.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.type === 'friend-request') { guideSpeak(`طلب صداقة من ${m.from.name}`); toast(`طلب صداقة من ${m.from.name} 🌸`); notify('طلب صداقة', m.from.name); refreshState(); }
+    if (m.type === 'friend-request') { guideSpeak(`طلب صداقة من ${m.from.name}`); refreshBadges(true); toast(`طلب صداقة من ${m.from.name} 🌸`); notify('طلب صداقة', m.from.name); refreshState(); }
     else if (m.type === 'friend-accepted') { toast(`${m.from.name} قبل طلبك 🎉`); refreshState(); }
     else if (m.type === 'presence') {
       const f = state.friends.find((x) => x.user.id === m.userId);
-      if (f) { f.online = m.online; renderAll(); }
+      if (f) { f.online = m.online; f.user.online = m.online;
+        if (m.lastSeen) f.user.lastSeen = m.lastSeen; renderAll(); }
+      if (chatFriend && chatFriend.id === m.userId) {
+        chatFriend.online = m.online; if (m.lastSeen) chatFriend.lastSeen = m.lastSeen;
+        updateChatPresence();
+      }
     }
-    else if (m.type === 'message') { appendMessage(m.message); guideSpeak(`رسالة جديدة من ${m.from.name}` + (settings.autoplay && m.message.text ? `. ${m.message.text}` : '')); toast(`💬 ${m.from.name}: ${m.message.text}`); notify(m.from.name, m.message.text); }
-    else if (m.type === 'voice') onIncomingVoice(m.message, m.from);
+    else if (m.type === 'read') {
+      if (chatFriend && chatFriend.id === m.userId) setTicksIn('#messages', 'read');
+    }
+    else if (m.type === 'delivered') {
+      if (chatFriend && chatFriend.id === m.userId) setTicksIn('#messages', 'delivered');
+    }
+    else if (m.type === 'group-read') {
+      if (currentGroup && m.groupId === currentGroup.id) refreshGroupMessages();
+    }
+    else if (m.type === 'message') { appendMessage(m.message); refreshBadges(true); guideSpeak(`رسالة جديدة من ${m.from.name}` + (settings.autoplay && m.message.text ? `. ${m.message.text}` : '')); toast(`💬 ${m.from.name}: ${m.message.text}`); notify(m.from.name, m.message.text); }
+    else if (m.type === 'voice') { onIncomingVoice(m.message, m.from); refreshBadges(true); }
     else if (m.type === 'group-message') {
       if (currentGroup && m.group.id === currentGroup.id) refreshGroupMessages();
       guideSpeak(`رسالة في مجموعة ${m.group.name} من ${m.from.name}`);
       toast(`👥 ${m.group.name}: ${m.from.name}`);
-      loadGroups();
+      loadGroups(); refreshBadges(true);
     }
     else if (m.type === 'group-created') { guideSpeak(`تزادتي لمجموعة ${m.group.name}`); toast(`👥 مجموعة جديدة: ${m.group.name}`); loadGroups(); }
     else if (m.type === 'message-deleted') { if (chatFriend) openChat(chatFriend); }
     else if (m.type === 'group-message-deleted') { if (currentGroup && m.groupId === currentGroup.id) refreshGroupMessages(); }
-    else if (m.type === 'video-new') { guideSpeak(`فيديو جديد من ${m.from.name}`); toast(`🎬 فيديو جديد من ${m.from.name}`); }
+    else if (m.type === 'video-new') { guideSpeak(`فيديو جديد من ${m.from.name}`); toast(`🎬 فيديو جديد من ${m.from.name}`); refreshBadges(true); }
     else if (m.type === 'video-comment') { guideSpeak(`${m.from.name} علق على الفيديو ديالك`); toast(`💬 ${m.from.name} علق على الفيديو ديالك`); }
     else if (m.type === 'status-new') { guideSpeak(`حالة جديدة من ${m.from.name}`); toast(`🌅 حالة جديدة من ${m.from.name}`); loadStatuses(); }
     else if (m.type === 'ring') {
@@ -669,6 +759,10 @@ document.addEventListener('pointerdown', () => {
 
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.speak-btn');
+  const tickEl = e.target.closest('.ticks');
+  if (tickEl) { speakText(tickEl.dataset.speak || tickEl.title); return; }
+  const presEl = e.target.closest('.presence-line');
+  if (presEl && presEl.dataset.speak) { speakText(presEl.dataset.speak); return; }
   const bubble = e.target.closest('.bubble');
   if (!bubble) return;
   if (!btn && e.target.closest('audio,button,a,input')) return; // ما نتدخلوش في الصوت/الأزرار
@@ -703,6 +797,11 @@ $('#setVoiceGuide').addEventListener('change', (e) => {
 });
 bind('#setVibration', 'vibration');
 bind('#setAcceptRequests', 'acceptRequests');
+const rrEl = $('#setReadReceipts');
+if (rrEl) rrEl.addEventListener('change', (e) => {
+  settings.readReceipts = e.target.checked; saveSettings();
+  guideSpeak(settings.readReceipts ? 'علامات القراءة خدامة' : 'علامات القراءة طافية', true);
+});
 $('#setNotifications').addEventListener('change', async (e) => {
   settings.notifications = e.target.checked;
   if (settings.notifications && 'Notification' in window) {
@@ -735,24 +834,25 @@ function privateUiState() {
 }
 let privateSeenVoices = null;
 function privateMsgHtml(m) {
+  const ticks = (m.sender === 'wafaa' && m.type !== 'deleted') ? ticksHtml(m.status) : '';
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   if (m.type === 'ring')
-    return `<div class="bubble ring-bubble" data-pmid="${m.id}">🔔 رنيتي على Muse<span class="time">${time}</span></div>`;
+    return `<div class="bubble ring-bubble" data-pmid="${m.id}">🔔 رنيتي على Muse<span class="time">${time}${ticks}</span></div>`;
   const fromName = m.sender === 'wafaa' ? 'أنا' : 'Muse';
   const delBtn = m.sender === 'wafaa' ? `<button class="del-btn" title="حذف للجميع" data-delkind="private" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-pmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
+    return `<div class="bubble deleted-bubble" data-pmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'private:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble sticker-bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'private:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'voice') {
     const src = `${m.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}`;
     const label = m.sender === 'wafaa' ? '🎙️ صوتك' : '🔊 صوت Muse';
     const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
-    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'private:' + m.id)}${cap}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'private:' + m.id)}${cap}<span class="time">${time}${ticks}</span></div>`;
   }
-  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${time}${ticks}</span></div>`;
 }
 async function refreshPrivateMessages() {
   if (!privateToken) return;
@@ -885,24 +985,25 @@ document.addEventListener('click', (e) => {
   openAssistant(a);
 });
 function assistantMsgHtml(m) {
+  const ticks = (m.sender === 'user' && m.type !== 'deleted') ? ticksHtml(m.status) : '';
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   if (m.type === 'ring')
-    return `<div class="bubble ring-bubble" data-amid="${m.id}">🔔 رنيتي على ${esc(currentAssistant.name)}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ring-bubble" data-amid="${m.id}">🔔 رنيتي على ${esc(currentAssistant.name)}<span class="time">${time}${ticks}</span></div>`;
   const fromName = m.sender === 'user' ? 'أنا' : currentAssistant.name;
   const delBtn = m.sender === 'user' ? `<button class="del-btn" title="حذف للجميع" data-delkind="assistant" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-amid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
+    return `<div class="bubble deleted-bubble" data-amid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'asst:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble sticker-bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'asst:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'voice') {
     const src = `${m.audioUrl}?token=${encodeURIComponent(token)}`;
     const label = m.sender === 'user' ? '🎙️ صوتك' : `🔊 صوت ${esc(currentAssistant.name)}`;
     const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
-    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'asst:' + m.id)}${cap}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'asst:' + m.id)}${cap}<span class="time">${time}${ticks}</span></div>`;
   }
-  return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'asst:' + m.id)}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'asst:' + m.id)}<span class="time">${time}${ticks}</span></div>`;
 }
 async function refreshAssistantMessages() {
   if (!currentAssistant) return;
@@ -924,6 +1025,7 @@ async function refreshAssistantMessages() {
     const box = $('#assistantMessages');
     const html = messages.map(assistantMsgHtml).join('') || '<p class="note">بدا المحادثة 👋</p>';
     if (box.innerHTML !== html) { box.innerHTML = html; box.scrollTop = box.scrollHeight; }
+    refreshBadges(false);
   } catch (e) { toast(e.message); }
 }
 async function openAssistant(a) {
@@ -1246,24 +1348,30 @@ $('#createGroupBtn').addEventListener('click', async () => {
 function groupMsgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const mine = m.fromId === me.id;
+  const ticks = (mine && m.type !== 'deleted')
+    ? ticksHtml(m.status).replace('data-speak="', `data-speak="قراها ${m.readCount || 0} من ${(m.memberCount || 1) - 1}، `) : '';
   const who = mine ? '' : `<div class="voice-label">${esc(m.from ? m.from.name : '')}</div>`;
   const delBtn = mine ? `<button class="del-btn" title="حذف للجميع" data-delkind="group" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-gmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
+    return `<div class="bubble deleted-bubble" data-gmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble sticker-bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}${ticks}</span></div>`;
   if (m.type === 'voice')
-    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
-  return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
+  return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}${ticks}</span></div>`;
 }
 async function refreshGroupMessages() {
   if (!currentGroup) return;
   try {
     const { group, messages } = await api(`/api/groups/${currentGroup.id}/messages`);
     currentGroup = group;
-    $('#groupMembersLabel').textContent = group.members.map((u) => u.name).join('، ');
+    const onlineN = group.members.filter((u) => u.online).length;
+    $('#groupMembersLabel').textContent = group.members.map((u) => u.name).join('، ')
+      + ` · 🟢 ${onlineN} متصل`;
+    $('#groupMembersLabel').dataset.speak = `مجموعة، ${onlineN} متصل الآن`;
+    refreshBadges(false);
     const box = $('#groupMessages');
     const html = messages.map(groupMsgHtml).join('') || '<p class="note">بداو المحادثة 👋</p>';
     if (box.innerHTML !== html) { box.innerHTML = html; box.scrollTop = box.scrollHeight; }
@@ -1771,9 +1879,15 @@ if (guestBtn) guestBtn.addEventListener('click', () => {
 });
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v27';
+const APP_VERSION = 'wafaa-v28';
 const CHANGELOG = [
-  { version:'wafaa-v27', title:'الجديد ✨', items:[
+  { version:'wafaa-v28', title:'الجديد ✨', items:[
+    'علامات واتساب ✓✓: ✓ تصيفطات، ✓✓ وصلات، ✓✓ زرقاء تقرأت',
+    'كيبان واش الشخص متصل الآن 🟢 ولا غير متصل مع آخر ظهور',
+    'بادجات حمراء 🔴 فوق الأيقونات فيها عدد الجديد، وكتمسح ملي كتفتحي الصفحة ولا كتقراي المحادثة',
+    'في الإعدادات تقدري تطفي علامات القراءة الزرقاء من الخصوصية 🛡️',
+  ]},
+  { version:'wafaa-v27', title:'قبل', items:[
     'زر «تسجيل الدخول» 🔑 ولى مكتوب واضح وكبير في صفحة البداية',
     'إنشاء حساب وتصفح كضيف 👀 مكتوبين واضحين حتى هما',
   ]},

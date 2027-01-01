@@ -387,14 +387,14 @@ $('#callAcceptBtn').addEventListener('click', async () => {
 window.onExtraWs = async (m) => {
   if (m.type === 'notification') {
     guideSpeak(m.notification.text, true); toast('🔔 ' + m.notification.text);
-    notify('تواصل وفاء', m.notification.text); loadNotifications();
+    notify('تواصل وفاء', m.notification.text); loadNotifications(); if (window.refreshBadges) refreshBadges(true);
   } else if (m.type === 'post-new') {
-    guideSpeak(`منشور جديد من ${m.from.name}`, true); toast(`📝 منشور جديد من ${m.from.name}`); loadPosts();
+    guideSpeak(`منشور جديد من ${m.from.name}`, true); toast(`📝 منشور جديد من ${m.from.name}`); loadPosts(); if (window.refreshBadges) refreshBadges(true);
   } else if (m.type === 'typing') {
     if (chatFriend && m.from.id === chatFriend.id) {
       $('#chatPresence').textContent = `✍️ ${m.from.name} كتكتب دابا…`;
       clearTimeout(window._typingHide);
-      window._typingHide = setTimeout(() => { $('#chatPresence').textContent = '🟢 متصل الآن'; }, 3000);
+      window._typingHide = setTimeout(() => { if (window.updateChatPresence) window.updateChatPresence(); }, 3000);
     }
   } else if (m.type === 'message-reaction') {
     toast(`${m.from.name} تفاعلات ${m.reaction} مع رسالتك`);

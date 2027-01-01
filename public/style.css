@@ -245,7 +245,7 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .platform-video-area{display:grid;gap:12px;margin-top:10px}
 .platform-video-area .reel video{max-height:50vh}
 .page-pager{padding:10px 12px}
-.page-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.page-tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 4px 8px;-webkit-overflow-scrolling:touch}
 .page-tabs button{flex:none;font:inherit;font-weight:900;border:2px solid var(--primary-light);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 16px;cursor:pointer}
 .page-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
 .page-dots{display:flex;gap:6px;justify-content:center;margin:4px 0}
@@ -382,3 +382,19 @@ body.guest [data-guest-hide]{display:none!important}
 .whats-new h4{margin:6px 0 0;font-size:1rem}
 .whats-new .bubble{max-width:100%}
 #updateBtn.has-update{animation:pulseRing 1s infinite}
+
+/* v28: علامات ✓✓ + نقطة متصل + بادجات حمراء 🔴 */
+.ticks{font-size:.85em;font-weight:900;letter-spacing:-.18em;margin-inline-start:4px;opacity:.75;cursor:pointer}
+.ticks-sent{color:inherit}.ticks-delivered{color:inherit}
+.ticks-read{color:#34b7f1;opacity:1}
+.bubble.mine .ticks-read{color:#b3e5fc}
+.wa-messages .bubble.mine .ticks-read{color:#0288d1}
+.avatar{position:relative}
+.online-dot{position:absolute;inset-inline-end:0;bottom:0;width:14px;height:14px;border-radius:50%;
+  background:#25d366;border:2.5px solid var(--card,#fff);z-index:1}
+.presence-line{cursor:pointer}
+.page-tabs button{position:relative}
+.tab-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;
+  border-radius:999px;background:#e53935;color:#fff;font-size:.72rem;font-weight:900;line-height:20px;
+  text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:2;pointer-events:none}
+.tab-badge.hidden{display:none}

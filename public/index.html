@@ -69,14 +69,14 @@
   <div id="mainUi" class="hidden">
     <div class="page-pager card">
       <div class="page-tabs" id="pageTabs">
-        <button data-page="0" class="icon-only" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></button>
-        <button data-page="1" class="icon-only" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></button>
-        <button data-page="2" class="icon-only" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></button>
-        <button data-page="3" class="icon-only" aria-label="إنستغرام" title="إنستغرام" data-speak="إنستغرام"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg></button>
-        <button data-page="4" class="icon-only" aria-label="يوتيوب" title="يوتيوب" data-speak="يوتيوب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg></button>
-        <button data-page="5" class="icon-only" aria-label="جوجل" title="جوجل" data-speak="جوجل"><svg class="app-icon big" aria-hidden="true"><use href="#icon-google"></use></svg></button>
-        <button data-page="6" class="icon-only" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖</button>
-        <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️</button>
+        <button data-page="0" class="icon-only" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg><span class="tab-badge hidden" data-badge="whatsapp" aria-hidden="true"></span></button>
+        <button data-page="1" class="icon-only" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg><span class="tab-badge hidden" data-badge="facebook" aria-hidden="true"></span></button>
+        <button data-page="2" class="icon-only" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg><span class="tab-badge hidden" data-badge="tiktok" aria-hidden="true"></span></button>
+        <button data-page="3" class="icon-only" aria-label="إنستغرام" title="إنستغرام" data-speak="إنستغرام"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><span class="tab-badge hidden" data-badge="instagram" aria-hidden="true"></span></button>
+        <button data-page="4" class="icon-only" aria-label="يوتيوب" title="يوتيوب" data-speak="يوتيوب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg><span class="tab-badge hidden" data-badge="youtube" aria-hidden="true"></span></button>
+        <button data-page="5" class="icon-only" aria-label="جوجل" title="جوجل" data-speak="جوجل"><svg class="app-icon big" aria-hidden="true"><use href="#icon-google"></use></svg><span class="tab-badge hidden" data-badge="google" aria-hidden="true"></span></button>
+        <button data-page="6" class="icon-only" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖<span class="tab-badge hidden" data-badge="assistants" aria-hidden="true"></span></button>
+        <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️<span class="tab-badge hidden" data-badge="settings" aria-hidden="true"></span></button>
       </div>
       <div class="page-dots" id="pageDots"></div>
       <div class="voice-cmd-row">
@@ -246,7 +246,7 @@
         </div>
         <p class="note">اضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
         <input id="chatSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
-        <p id="chatPresence" class="note"></p>
+        <p id="chatPresence" class="note presence-line" data-speak="حالة الاتصال" title="حالة الاتصال"></p>
         <label class="field">الرسائل تختفي ⏳
           <select id="chatDisappear"><option value="0">ما تختفيش</option><option value="3600000">بعد ساعة</option><option value="86400000">بعد نهار</option><option value="604800000">بعد أسبوع</option></select>
         </label>
@@ -590,6 +590,10 @@
         <label class="switch-row">نقبل طلبات صداقة جداد
           <input type="checkbox" id="setAcceptRequests" checked>
         </label>
+        <label class="switch-row">علامات القراءة ✓✓ زرقاء
+          <input type="checkbox" id="setReadReceipts" checked>
+        </label>
+        <p class="note">إلا طفيتيها، ما غاديش تبان عند صحابك بلي قريتي، وحتى نتي ما غاديش تشوفي الزرقاء عندهم. في المجموعات كتبقى خدامة بحال واتساب.</p>
         <h3 class="icon-only-title" aria-label="الأصدقاء المقربين" title="الأصدقاء المقربين" data-speak="الأصدقاء المقربين">💚</h3>
         <p class="note">الحالات اللي كتختاري ليها «المقربين» كيشوفوها غير هادو.</p>
         <div id="closeFriendsList"><p class="note">ما عندك أصدقاء دابا.</p></div>
