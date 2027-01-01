@@ -1770,6 +1770,130 @@ if (guestBtn) guestBtn.addEventListener('click', () => {
   if (window.loadPosts) loadPosts();
 });
 
+// ---------- زر التحديث 🔄 والجديد ✨ ----------
+const APP_VERSION = 'wafaa-v27';
+const CHANGELOG = [
+  { version:'wafaa-v27', title:'الجديد ✨', items:[
+    'زر «تسجيل الدخول» 🔑 ولى مكتوب واضح وكبير في صفحة البداية',
+    'إنشاء حساب وتصفح كضيف 👀 مكتوبين واضحين حتى هما',
+  ]},
+  { version:'wafaa-v26', title:'قبل', items:[
+    'زر التحديث 🔄 الفوق وفي الإعدادات: اضغطي عليه ويطلع ليك الجديد',
+    'إلا كان تحديث جديد، غادي يبان ليك «كاين جديد 🔄» واضغطي عليه باش يتحدث التطبيق',
+    'التحديث ما كيمسحش الحساب ولا المحادثات، غير كيبدل ملفات التطبيق',
+  ]},
+  { version:'wafaa-v25', title:'قبل', items:[
+    'لصقي رابط فيديو 🔗 من يوتيوب ولا تيك توك ولا إنستغرام ولا فيسبوك ويخدم داخل التطبيق',
+  ]},
+  { version:'wafaa-v24', title:'قبل', items:[
+    'الأوامر الصوتية 🎙️، مواقيت الصلاة والأذكار 📿، راديو المغرب 📻، خانة الأطفال 🧒، استطلاعات الرأي 📊 وفلاتر الفيديو',
+    'كل صفحة بالأيقونات ديالها مرتبين وباللون ديالها',
+  ]},
+];
+window.APP_VERSION = APP_VERSION; window.CHANGELOG = CHANGELOG;
+let swReg = null, updateRequested = false, updateReloaded = false;
+function renderWhatsNew() {
+  const panel = $('#whatsNewPanel'); if (!panel) return;
+  panel.innerHTML = CHANGELOG.map((c) => `<h4>${esc(c.title)} · ${esc(c.version.replace('wafaa-', ''))}</h4>` +
+    c.items.map((t) => `<span class="bubble" style="max-width:100%"><span class="msg-text">✨ ${esc(t)}</span><button class="speak-btn" title="اسمع الجديد" aria-label="اسمع الجديد" data-speak="اسمع الجديد">🔊</button></span>`).join('')).join('');
+  const note = $('#appVersionNote');
+  if (note) note.textContent = `النسخة ديالك: ${APP_VERSION.replace('wafaa-', '')} 💗`;
+}
+function showWhatsNew(speak = true) {
+  renderWhatsNew();
+  const panel = $('#whatsNewPanel'); if (panel) panel.classList.remove('hidden');
+  if (speak) guideSpeak('الجديد: ' + CHANGELOG[0].items.join('. '), true);
+}
+function showUpdateBanner() {
+  const b = $('#updateBanner'); if (b) b.classList.remove('hidden');
+  const btn = $('#updateBtn'); if (btn) btn.classList.add('has-update');
+  guideSpeak('كاين جديد، اضغطي على زر التحديث', true);
+}
+async function applyUpdate() {
+  updateRequested = true;
+  try { localStorage.setItem('wafaa_just_updated', '1'); } catch {}
+  toast('كنحدث التطبيق… 🔄'); guideSpeak('كنحدث التطبيق، تسناي شوية', true);
+  if (swReg && swReg.waiting) {
+    swReg.waiting.postMessage({ type:'SKIP_WAITING' });
+    // إلا ما تبدلش المتحكم، كنمسحو غير الكاش ونعاودو التحميل (البيانات والحساب كيبقاو)
+    setTimeout(async () => {
+      if (updateReloaded) return;
+      try { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); } catch {}
+      location.reload();
+    }, 2500);
+  } else {
+    try { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); } catch {}
+    location.reload();
+  }
+}
+async function checkForUpdate(manual = true) {
+  showWhatsNew(false);
+  if (manual) { toast('كنقلب على الجديد… 🔄'); guideSpeak('كنقلب على الجديد', true); }
+  if (!('serviceWorker' in navigator)) {
+    if (manual) { toast('هاد الجهاز ما كيدعمش التحديث التلقائي، كنعاود التحميل 🔄'); applyUpdate(); }
+    return;
+  }
+  try {
+    if (!swReg) swReg = await navigator.serviceWorker.getRegistration();
+    if (swReg) await swReg.update();
+    await new Promise((r) => setTimeout(r, 1200));
+    if (swReg && swReg.waiting) { showUpdateBanner(); if (manual) applyUpdate(); return; }
+    // نقارنو نسخة السيرفر مع النسخة اللي خدامة
+    const txt = await (await fetch('/sw.js?ts=' + Date.now(), { cache:'no-store' })).text();
+    const m = txt.match(/wafaa-v\d+/);
+    if (m && m[0] !== APP_VERSION) { showUpdateBanner(); if (manual) applyUpdate(); return; }
+    if (manual) { toast('راكي في آخر نسخة ✅'); guideSpeak('راكي في آخر نسخة. ' + CHANGELOG[0].items[0], true); }
+  } catch {
+    if (manual) toast('ما قدرناش نقلبو على التحديث، تأكدي من الإنترنت 📶');
+  }
+}
+window.checkForUpdate = checkForUpdate; window.applyUpdate = applyUpdate; window.showWhatsNew = showWhatsNew;
+async function setupServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    swReg = await navigator.serviceWorker.register('/sw.js', { updateViaCache:'none' });
+    if (swReg.waiting && navigator.serviceWorker.controller) showUpdateBanner();
+    swReg.addEventListener('updatefound', () => {
+      const nw = swReg.installing; if (!nw) return;
+      nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner();
+      });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (updateRequested && !updateReloaded) { updateReloaded = true; location.reload(); }
+    });
+    setInterval(() => { if (swReg) swReg.update().catch(()=>{}); }, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && swReg) swReg.update().catch(()=>{});
+    });
+  } catch {}
+}
+['updateBtn', 'updateBtnSettings'].forEach((id) => {
+  const b = document.getElementById(id);
+  if (b) b.addEventListener('click', () => checkForUpdate(true));
+});
+const whatsNewBtnEl = $('#whatsNewBtn');
+if (whatsNewBtnEl) whatsNewBtnEl.addEventListener('click', () => {
+  const panel = $('#whatsNewPanel');
+  if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
+  else showWhatsNew(true);
+});
+const updateBannerBtnEl = $('#updateBannerBtn');
+if (updateBannerBtnEl) updateBannerBtnEl.addEventListener('click', () => applyUpdate());
+const updateBannerCloseEl = $('#updateBannerClose');
+if (updateBannerCloseEl) updateBannerCloseEl.addEventListener('click', () => $('#updateBanner').classList.add('hidden'));
+renderWhatsNew();
+try {
+  if (localStorage.getItem('wafaa_just_updated')) {
+    localStorage.removeItem('wafaa_just_updated');
+    setTimeout(() => {
+      toast('تحدث التطبيق 🎉 هادا هو الجديد ✨');
+      showWhatsNew(true);
+      if (!$('#mainUi').classList.contains('hidden')) showPage(7, true);
+    }, 800);
+  }
+} catch {}
+
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
@@ -1796,12 +1920,16 @@ async function enterApp() {
 }
 (async () => {
   applySettings();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  setupServiceWorker();
   if (token) {
     try { await enterApp(); return; }
     catch { token = ''; localStorage.removeItem('wafaa_token'); }
   }
   $('#onboarding').classList.remove('hidden');
+  welcomePending = 'مرحبا بيك. كتب الاسم ديالك واضغط على تسجيل الدخول، ولا تصفح كضيف';
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
+    guideSpeak(welcomePending); welcomePending = '';
+  }
 })();
 
 // ضغطة مطولة على أي أيقونة كتنطق الاسم ديالها
@@ -1840,6 +1968,7 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
     [/الراديو|الإذاعة/, () => { showPage(6, true); setTimeout(() => shortcutScroll('radioCard'), 80); guideSpeak('راديو المغرب', true); }],
     [/الأطفال|الاطفال|كتاب الطفل/, () => { showPage(6, true); setTimeout(() => shortcutScroll('kidsCard'), 80); guideSpeak('الأطفال', true); }],
     [/الإشعارات|الاشعارات/, () => $('#notifBtn').click()],
+    [/التحديث|الجديد|حدث/, () => { showPage(7, true); setTimeout(() => checkForUpdate(true), 80); }],
   ];
   window.voiceCommand = (text) => {
     const t = String(text || '');

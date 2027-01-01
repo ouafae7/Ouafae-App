@@ -34,6 +34,7 @@ h2{margin:.2em 0 .6em;font-size:1.35rem} h3{margin:1.1em 0 .4em}
 .btn.big{font-size:1.15rem;padding:14px 28px}
 .btn.small{padding:6px 14px;font-size:.95rem}
 .btn.full{display:block;width:100%;margin-top:10px}
+.btn.login-btn{font-size:1.4rem;padding:18px 28px;border-radius:999px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .field{display:block;margin:12px 0}
 .field input,.field select{display:block;width:100%;margin-top:6px;font:inherit;font-weight:700;
@@ -371,3 +372,13 @@ body.guest [data-guest-hide]{display:none!important}
 .link-video-card{display:grid;gap:10px;max-width:min(92vw,430px)}
 .link-video-card input,.link-video-card select{font:inherit;font-weight:700;padding:12px;border:2px solid var(--primary-light);border-radius:14px;width:100%;box-sizing:border-box}
 .reel-actions a.embed-source{background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.65);border-radius:999px;padding:10px 12px;font-size:1rem;min-width:52px;text-align:center;text-decoration:none;box-sizing:border-box}
+
+/* زر التحديث 🔄 ولوحة الجديد ✨ */
+.update-row{display:flex;gap:10px}
+.update-row .btn{flex:1;min-height:56px;font-size:1.6rem}
+.update-banner{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:85;display:flex;align-items:center;gap:8px;background:var(--primary);color:#fff;padding:8px 10px 8px 18px;border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.3);max-width:92vw}
+.update-banner-main{background:none;border:none;color:#fff;font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer;padding:6px 2px}
+.whats-new{display:grid;gap:8px;margin-top:8px}
+.whats-new h4{margin:6px 0 0;font-size:1rem}
+.whats-new .bubble{max-width:100%}
+#updateBtn.has-update{animation:pulseRing 1s infinite}

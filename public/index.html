@@ -48,6 +48,7 @@
       <h1>تواصل وفاء</h1>
       <p class="subtitle">تطبيق المحادثة ديالك</p>
     </div>
+    <button id="updateBtn" class="btn small icon-only" title="تحديث" aria-label="تحديث" data-speak="تحديث">🔄</button>
     <button id="notifBtn" class="btn small" title="الإشعارات" data-speak="الإشعارات">🔔<span id="notifBadge" class="badge hidden">0</span></button>
     <button id="myProfileBtn" class="btn small icon-only" title="الملف ديالي" aria-label="الملف ديالي" data-speak="الملف ديالي">👤</button>
     <span id="connDot" class="conn-dot" title="الاتصال"></span>
@@ -59,8 +60,9 @@
     <label class="field">الاسم ديالك
       <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="name">
     </label>
-    <button id="createProfileBtn" class="btn big primary full">بدا دابا</button>
-    <button id="guestBtn" class="btn big full">تصفح كضيف 👀</button>
+    <button id="createProfileBtn" class="btn big primary full login-btn" aria-label="تسجيل الدخول" title="تسجيل الدخول" data-speak="تسجيل الدخول">🔑 تسجيل الدخول</button>
+    <p class="note">إنشاء حساب: إلا ما عندكش حساب، كتب الاسم ديالك واضغط على «تسجيل الدخول» وغادي يتصايب ليك حسابك.</p>
+    <button id="guestBtn" class="btn big full" aria-label="تصفح كضيف" title="تصفح كضيف" data-speak="تصفح كضيف">تصفح كضيف 👀</button>
     <p class="note">⚠️ هاد التطبيق خاصو الإنترنت ولا الويفي باش يوصل للناس البعاد. عرض نجمة 6 ديال الواتساب بوحدو ما غاديش يخدمو.</p>
   </section>
 
@@ -594,6 +596,13 @@
         <h3 class="icon-only-title" aria-label="المحظورون" title="المحظورون" data-speak="المحظورون">🚫</h3>
         <div id="blockedList"><p class="note">ما كاين حتى واحد محظور.</p></div>
         <button id="resetSettingsBtn" class="btn danger full icon-only" aria-label="رجوع الإعدادات كيف كانت" title="رجوع الإعدادات كيف كانت" data-speak="رجوع الإعدادات كيف كانت">↩️</button>
+        <h3 class="icon-only-title" aria-label="التحديث والجديد" title="التحديث والجديد" data-speak="التحديث والجديد">🔄✨</h3>
+        <div class="update-row">
+          <button id="updateBtnSettings" class="btn primary big icon-only" aria-label="تحديث" title="تحديث" data-speak="تحديث">🔄</button>
+          <button id="whatsNewBtn" class="btn big icon-only" aria-label="الجديد" title="الجديد" data-speak="الجديد">✨</button>
+        </div>
+        <p class="note" id="appVersionNote"></p>
+        <div id="whatsNewPanel" class="whats-new hidden"></div>
         <h3 class="icon-only-title" aria-label="دخول خاص" title="دخول خاص" data-speak="دخول خاص">🔒</h3>
         <div id="privateUnlockBox">
           <label class="field">الكود السري
@@ -758,6 +767,10 @@
     </nav>
   </div>
 
+  <div id="updateBanner" class="update-banner hidden" role="alert">
+    <button id="updateBannerBtn" class="update-banner-main" aria-label="كاين جديد، اضغطي للتحديث" title="تحديث" data-speak="كاين جديد، اضغطي للتحديث">كاين جديد 🔄</button>
+    <button id="updateBannerClose" class="btn small icon-only" aria-label="سد" title="سد" data-speak="سد">✖️</button>
+  </div>
   <div id="toast" class="toast hidden"></div>
 </main>
 <script src="/voicefx.js"></script>
