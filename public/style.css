@@ -251,7 +251,7 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .page-dots span{width:9px;height:9px;border-radius:50%;background:var(--primary-light)}
 .page-dots span.active{background:#c62828;transform:scale(1.35)}
 /* ريلز: شاشة كاملة عمودية، تقليب لفوق، أزرار على الجنب */
-.video-feed,.platform-video-area,#fbReels{height:calc(100dvh - 210px);min-height:420px;overflow-y:auto;scroll-snap-type:y mandatory;display:flex;flex-direction:column;gap:0;border-radius:var(--radius);background:#000}
+.video-feed,.platform-video-area,#fbReels{height:calc(100dvh - 210px);min-height:420px;overflow-y:auto;scroll-snap-type:y mandatory;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;gap:0;border-radius:var(--radius);background:#000}
 .reel{position:relative;flex:none;height:100%;scroll-snap-align:start;scroll-snap-stop:always;border-radius:0}
 .reel video{width:100%;height:100%;max-height:none;object-fit:cover;display:block;background:#000}
 .reel-info{position:absolute;left:0;right:64px;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;padding:34px 14px 14px}
@@ -286,3 +286,10 @@ body.guest .page-tabs [data-page="0"],body.guest .page-tabs [data-page="6"],body
 body.guest #notifBtn,body.guest #myProfileBtn,body.guest .status-add,body.guest .vis-select,
 body.guest #statusAudience,body.guest .talk-card,body.guest [data-goto-tab="code"],
 body.guest .reel-actions,body.guest [data-profile]{display:none!important}
+
+/* أيقونات فقط، بلا كتابة في الأزرار والخانات */
+.icon-only{font-size:1.35rem;line-height:1}
+.page-tabs button.icon-only,.platform-tabs button.icon-only,.video-source-tabs button.icon-only{padding:8px 12px;border-radius:16px}
+.bottomnav .nav-btn.icon-only{font-size:1.5rem;padding:8px 4px}
+.icon-only-title{font-size:1.6rem;cursor:pointer;margin:.2rem 0 .6rem}
+h2.icon-only-title .app-icon,h3.icon-only-title .app-icon{width:34px;height:34px}

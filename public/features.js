@@ -17,15 +17,15 @@ function postHtml(post) {
     <div class="friend-row" style="border:none;padding:0">${avatarHtml(post.user)}
       <div class="friend-info"><div>${esc(post.user.name)}${post.sharedFrom ? ` <span class="offline">(بارطاجات من ${esc(post.sharedFrom)})</span>` : ''}</div>
       <div class="offline">${when(post.createdAt)}</div></div>
-      <button class="btn small" data-profile="${post.user.id}">👤 الملف</button></div>
+      <button class="btn small icon-only" data-profile="${post.user.id}" aria-label="الملف" title="الملف">👤</button></div>
     ${post.text ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(post.text)}</span><button class="speak-btn" title="اسمع المنشور">🔊</button></p>` : ''}
     ${post.photoUrl ? `<img class="post-photo" src="${post.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة المنشور">` : ''}
     <div class="reel-actions">
       <button data-postreact="${post.id}">${post.myReaction || '❤️'} ${reacts}</button>
       <button data-postcomments="${post.id}">💬 ${post.comments}</button>
-      <button data-postsave="${post.id}">${post.saved ? '🔖 محفوظ' : '🔖 حفظ'}</button>
-      <button data-postshare="${post.id}">↗️ بارطاجي</button>
-      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}">🗑️ حذف</button>` : ''}
+      <button data-postsave="${post.id}">🔖</button>
+      <button data-postshare="${post.id}" aria-label="بارطاجي" title="بارطاجي">↗️</button>
+      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}" aria-label="حذف" title="حذف">🗑️</button>` : ''}
     </div>
     <div class="reel-comments hidden" id="pcomments-${post.id}"></div>
   </article>`;

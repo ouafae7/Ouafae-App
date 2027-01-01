@@ -200,7 +200,7 @@ if (mainUiEl) {
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     touchStartX = null;
-    if (Math.abs(dx) < 70 || Math.abs(dy) > 60) return;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2) return; // عمودي = فيديو، أفقي = صفحة
     showPage(currentPage + (dx < 0 ? 1 : -1));
   }, { passive: true });
 }
@@ -1496,7 +1496,7 @@ function renderExternalVideoResults() {
     return `<div class="external-video-card"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-${src.icon}"></use></svg>
       <div class="fav-body"><b>${src.name}</b>
       <div class="bubble" style="max-width:100%"><span class="msg-text">«${esc(videoQuery)}»</span><button class="speak-btn" title="اسمع">🔊</button></div></div>
-      <a class="btn primary small icon-action" href="${src.url(videoQuery)}" target="_blank" rel="noopener" aria-label="بحث ${src.name}، كيتحل في ${src.name}" title="كيتحل في ${src.name} ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a></div>`;
+      <a class="btn primary small icon-action" href="${src.url(videoQuery)}" target="_blank" rel="noopener" aria-label="بحث ${src.name}، كيتحل في ${src.name}" title="كيتحل في ${src.name} ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a></div>`;
   }).join('');
 }
 async function runVideoSearch() {
@@ -1713,3 +1713,21 @@ async function enterApp() {
   }
   $('#onboarding').classList.remove('hidden');
 })();
+
+// ضغطة مطولة على أي أيقونة كتنطق الاسم ديالها
+let longPressTimer = null, longPressSpoke = false;
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-speak]');
+  if (!el) return;
+  longPressSpoke = false;
+  longPressTimer = setTimeout(() => { longPressSpoke = true; speakText(el.dataset.speak); }, 550);
+});
+document.addEventListener('pointerup', () => clearTimeout(longPressTimer));
+document.addEventListener('pointercancel', () => clearTimeout(longPressTimer));
+document.addEventListener('click', (e) => {
+  if (longPressSpoke && e.target.closest('[data-speak]')) {
+    e.preventDefault(); e.stopPropagation(); longPressSpoke = false;
+  }
+}, true);
+document.querySelectorAll('.icon-only-title').forEach((el) =>
+  el.addEventListener('click', () => speakText(el.dataset.speak || el.title)));

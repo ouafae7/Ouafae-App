@@ -33,16 +33,16 @@ check('google quick kinds', ['search','images','videos','news'].every((k) => htm
 check('honest tiny labels', ['يوتيوب','تيك توك','فيسبوك','إنستغرام','جوجل'].every((n)=>html.includes(`كيتحل في ${n} ↗`)) && html.includes('قد يطلب تسجيل الدخول') && !html.includes('ما كيخليش الفيديوهات'));
 check('platform sections like chats', html.includes('platform-screen') && html.includes('data-platform-tab="youtube"') && app.includes('function showPlatform'));
 check('section video areas', ['youtube','tiktok','facebook','instagram'].every((k) => html.includes(`id="platformVideos-${k}"`) && app.includes('loadPlatformVideos')));
-check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('>الفيديوهات</span>'));
+check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('aria-label="فيديوهات فيسبوك'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v19 + platforms cached', sw.includes("wafaa-v19") && sw.includes('/platforms.js'));
+check('sw v20 + platforms cached', sw.includes("wafaa-v20") && sw.includes('/platforms.js'));
 check('no games added', !html.includes('ألعاب 🎮'));
 check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
 check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));
 check('voice announces page', app.includes('صفحة ${pg.name}'));
-check('facebook page add friend', html.includes('زيدي صديق') && html.includes('#icon-facebook'));
-check('youtube page tab icon', html.includes('data-page="4"><svg') && html.includes('#icon-youtube'));
+check('facebook page add friend icon', html.includes('aria-label="زيدي صديق"') && html.includes('#icon-facebook'));
+check('youtube page tab icon', html.includes('data-page="4"') && html.includes('data-speak="يوتيوب"') && html.includes('#icon-youtube'));
 check('whatsapp page heading icon', html.includes('#icon-whatsapp'));
 check('reels snap full-screen css', readFileSync(new URL('../public/style.css', import.meta.url),'utf8').includes('scroll-snap-type:y mandatory'));
 check('reels side actions', app.includes('data-pvlike') && app.includes('data-pvcomment') && app.includes('data-pvshare') && app.includes('data-pvsave'));
@@ -51,7 +51,11 @@ check('reels autoplay observer', app.includes('IntersectionObserver') && app.inc
 check('statuses card restored', html.includes('id="statusStrip"'));
 check('per-page composers', html.includes('data-page-post="instagram"') && html.includes('data-page-video="youtube"'));
 check('recognizable icons all platforms', ['whatsapp','facebook','tiktok','instagram','youtube','google','videos'].every((k)=>html.includes(`id="icon-${k}"`) && html.includes(`href="#icon-${k}"`)));
-check('short names beside icons', ['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل'].every((n)=>html.includes('</svg>'+n)));
+check('icon-only tabs, names in aria/speak', ['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل'].every((n)=>html.includes(`data-speak="${n}"`) && !html.includes('</svg>'+n)));
+check('favorites icon only', html.includes('data-speak="المفضلة">⭐</h2>'));
+check('long-press speaks icon name', app.includes('data-speak') && app.includes('longPressTimer'));
+check('pages horizontal vs videos vertical', app.includes('Math.abs(dx) < Math.abs(dy) * 2')
+  && readFileSync(new URL('../public/style.css', import.meta.url),'utf8').includes('touch-action:pan-y'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);
 

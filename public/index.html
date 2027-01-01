@@ -23,9 +23,9 @@
 </svg>
 <div id="voiceBanner" class="voice-banner hidden" role="alert">
   <span id="voiceBannerText"></span>
-  <button id="voiceStopBtn" class="btn small danger">وقف</button>
-  <button id="voiceOpenBtn" class="btn small">فتح المحادثة</button>
-  <button id="voiceListenBtn" class="btn small primary hidden">اسمع دابا</button>
+  <button id="voiceStopBtn" class="btn small danger icon-only" aria-label="وقف" title="وقف">⏹️</button>
+  <button id="voiceOpenBtn" class="btn small icon-only" aria-label="فتح المحادثة" title="فتح المحادثة">💬</button>
+  <button id="voiceListenBtn" class="btn small primary hidden icon-only" aria-label="اسمع دابا" title="اسمع دابا">🔊</button>
 </div>
 
 <div id="ringOverlay" class="ring-overlay hidden">
@@ -34,9 +34,9 @@
     <h2 id="ringTitle"></h2>
     <p id="ringSub"></p>
     <div class="ring-actions">
-      <button id="ringAnswerBtn" class="btn big primary">جاوب</button>
-      <button id="ringDeclineBtn" class="btn big danger">رفض</button>
-      <button id="ringCancelBtn" class="btn big danger hidden">قطع</button>
+      <button id="ringAnswerBtn" class="btn big primary icon-only" aria-label="جاوب" title="جاوب">✅</button>
+      <button id="ringDeclineBtn" class="btn big danger icon-only" aria-label="رفض" title="رفض">❌</button>
+      <button id="ringCancelBtn" class="btn big danger hidden icon-only" aria-label="قطع" title="قطع">📴</button>
     </div>
   </div>
 </div>
@@ -49,7 +49,7 @@
       <p class="subtitle">تطبيق المحادثة ديالك</p>
     </div>
     <button id="notifBtn" class="btn small" title="الإشعارات">🔔<span id="notifBadge" class="badge hidden">0</span></button>
-    <button id="myProfileBtn" class="btn small" title="الملف ديالي">👤 الملف ديالي</button>
+    <button id="myProfileBtn" class="btn small icon-only" title="الملف ديالي" aria-label="الملف ديالي" data-speak="الملف ديالي">👤</button>
     <span id="connDot" class="conn-dot" title="الاتصال"></span>
   </header>
 
@@ -67,33 +67,33 @@
   <div id="mainUi" class="hidden">
     <div class="page-pager card">
       <div class="page-tabs" id="pageTabs">
-        <button data-page="0"><svg class="app-icon" aria-hidden="true"><use href="#icon-whatsapp"></use></svg>واتساب</button>
-        <button data-page="1"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg>فيسبوك</button>
-        <button data-page="2"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>تيك توك</button>
-        <button data-page="3"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg>إنستغرام</button>
-        <button data-page="4"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg>يوتيوب</button>
-        <button data-page="5"><svg class="app-icon" aria-hidden="true"><use href="#icon-google"></use></svg>جوجل</button>
-        <button data-page="6">🤖 المساعدون</button>
-        <button data-page="7">⚙️ الإعدادات</button>
+        <button data-page="0" class="icon-only" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></button>
+        <button data-page="1" class="icon-only" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></button>
+        <button data-page="2" class="icon-only" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></button>
+        <button data-page="3" class="icon-only" aria-label="إنستغرام" title="إنستغرام" data-speak="إنستغرام"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg></button>
+        <button data-page="4" class="icon-only" aria-label="يوتيوب" title="يوتيوب" data-speak="يوتيوب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg></button>
+        <button data-page="5" class="icon-only" aria-label="جوجل" title="جوجل" data-speak="جوجل"><svg class="app-icon big" aria-hidden="true"><use href="#icon-google"></use></svg></button>
+        <button data-page="6" class="icon-only" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖</button>
+        <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️</button>
       </div>
       <div class="page-dots" id="pageDots"></div>
     </div>
         <section id="tab-home" class="tab">
       <div class="card">
-        <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg>فيسبوك</h2>
+        <h2 class="page-title icon-only-title" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></h2>
         <div class="platform-actions">
-          <button class="btn small" data-goto-tab="code">➕ زيدي صديق</button>
-          <button class="btn small" data-goto-page="2">🎬 الفيديوهات</button>
-          <button class="btn small" id="fbProfileBtn">👤 الملف ديالي</button>
-          <button class="btn small" id="fbNotifBtn">🔔 الإشعارات</button>
+          <button class="btn small icon-only" data-goto-tab="code" aria-label="زيدي صديق" title="زيدي صديق" data-speak="زيدي صديق">➕👤</button>
+          <button class="btn small icon-only" data-goto-page="2" aria-label="الفيديوهات" title="الفيديوهات" data-speak="الفيديوهات"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
+          <button class="btn small icon-only" id="fbProfileBtn" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي">👤</button>
+          <button class="btn small icon-only" id="fbNotifBtn" aria-label="الإشعارات" title="الإشعارات" data-speak="الإشعارات">🔔</button>
         </div>
       </div>
       <div class="card">
-        <h2>الحالات 🌅</h2>
+        <h2 class="icon-only-title" aria-label="الحالات" title="الحالات" data-speak="الحالات">🌅</h2>
         <div id="statusStrip" class="status-strip"></div>
         <div class="status-add">
           <input id="statusTextInput" type="text" placeholder="كتب حالة..." maxlength="500">
-          <button id="statusTextBtn" class="btn primary small">نشر</button>
+          <button id="statusTextBtn" class="btn primary small">➤</button>
           <button id="statusVoiceBtn" class="btn small">🎙️ صوت</button>
           <label class="btn small">📷 صورة<input id="statusPhotoInput" type="file" accept="image/*" class="hidden"></label>
         </div>
@@ -104,71 +104,71 @@
         <div id="statusViewer" class="status-viewer hidden"></div>
       </div>
       <div class="card">
-        <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg>ريلز</h2>
+        <h2 class="page-title icon-only-title" aria-label="ريلز" title="ريلز" data-speak="ريلز"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></h2>
         <select id="fbVideoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-        <label class="btn primary full">🎬 نشري فيديو<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <label class="btn primary full">🎬➕<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="fbReels"><p class="note">الريلز غادي يبانو هنا، قلّبي لفوق باش تشوفي اللي بعدو.</p></div>
         <p class="note tiny-note">كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول</p>
       </div>
       <div class="card">
-        <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg>المنشورات</h2>
+        <h2 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></h2>
         <div class="status-add">
           <input id="postTextInput" type="text" placeholder="شنو في بالك؟ كتب منشور... #هاشتاغ" maxlength="2000">
-          <button id="postTextBtn" class="btn primary small">نشر</button>
+          <button id="postTextBtn" class="btn primary small">➤</button>
           <select id="postVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <label class="btn small">📷 صورة<input id="postPhotoInput" type="file" accept="image/*" class="hidden"></label>
         </div>
         <div id="postsFeed"><p class="note">ما كاين حتى منشور دابا.</p></div>
       </div>
       <div class="card">
-        <h2>المناسبات 🎉</h2>
+        <h2 class="icon-only-title" aria-label="المناسبات" title="المناسبات" data-speak="المناسبات">🎉</h2>
         <div id="eventsList"><p class="note">ما كاينة حتى مناسبة.</p></div>
         <label class="field">اسم المناسبة<input id="eventTitleInput" type="text" maxlength="120" placeholder="مثال: عيد ميلاد 🎂"></label>
         <label class="field">الوقت<input id="eventAtInput" type="datetime-local"></label>
         <div id="eventInvitePick"></div>
-        <button id="createEventBtn" class="btn primary full">صايب المناسبة وعيّط لصحابك 🎉</button>
+        <button id="createEventBtn" class="btn primary full icon-only" aria-label="صايب المناسبة" title="صايب المناسبة" data-speak="صايب المناسبة">➕🎉</button>
       </div>
       <div class="card">
-        <h2>ذكريات 🕰️</h2>
+        <h2 class="icon-only-title" aria-label="ذكريات" title="ذكريات" data-speak="ذكريات">🕰️</h2>
         <div id="memoriesBox"><p class="note">ذكرياتك القديمة غادي يبانو هنا.</p></div>
       </div>
       <div id="requestsBox" class="card hidden">
-        <h2>طلبات الصداقة</h2>
+        <h2 class="icon-only-title" aria-label="طلبات الصداقة" title="طلبات الصداقة" data-speak="طلبات الصداقة">👋</h2>
         <div id="requestsList"></div>
       </div>
       <div class="card">
-        <h2>الأصدقاء</h2>
+        <h2 class="icon-only-title" aria-label="الأصدقاء" title="الأصدقاء" data-speak="الأصدقاء">👥</h2>
         <div id="friendsList"></div>
         <p id="noFriends" class="note hidden">مازال ما عندك أصدقاء. روح لخانة «الكود» وشارك الكود ديالك، ولا دخل كود صاحبك.</p>
       </div>
       <div class="card talk-card">
-        <h2>اضغط وتكلم 🎙️</h2>
+        <h2 class="icon-only-title" aria-label="اضغط وتكلم" title="اضغط وتكلم" data-speak="اضغط وتكلم">🎙️</h2>
         <p id="talkTargetLabel">ختار صديق من الفوق باش تصيفط ليه صوتك</p>
         <button id="talkBtn" class="talk-btn" disabled>اضغط مطولاً باش تهضر</button>
       </div>
       <div class="card">
-        <h2>المفضلة ⭐</h2>
+        <h2 class="icon-only-title" aria-label="المفضلة" title="المفضلة" data-speak="المفضلة">⭐</h2>
         <div id="favoritesList"><p class="note">اضغطي على ⭐ حدا أي رسالة باش تحفظيها هنا.</p></div>
-        <h3>الفيديوهات المحفوظة 🔖</h3>
+        <h3 class="icon-only-title" aria-label="الفيديوهات المحفوظة" title="الفيديوهات المحفوظة" data-speak="الفيديوهات المحفوظة">🔖</h3>
         <div id="savedVideosList"><p class="note">اضغطي 🔖 على أي فيديو باش ترجعي ليه من بعد.</p></div>
       </div>
       <p class="note">⚠️ خاص الإنترنت ولا الويفي عندك وعند صاحبك، ويكون حالّ التطبيق باش يوصلو الرنين والصوت. نجمة 6 ديال الواتساب بوحدها ما كتخدمش هاد التطبيق.</p>
     </section>
 
     <section id="tab-chat" class="tab hidden">
-      <div class="card"><h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg>واتساب</h2></div>
+      <div class="card"><h2 class="page-title icon-only-title" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></h2></div>
       <div class="card">
-        <h2>المحادثات</h2>
+        <h2 class="icon-only-title" aria-label="المحادثات" title="المحادثات" data-speak="المحادثات">💬</h2>
         <div id="chatFriendsList"></div>
       </div>
       <div class="card">
-        <h2>المجموعات 👥</h2>
+        <h2 class="icon-only-title" aria-label="المجموعات" title="المجموعات" data-speak="المجموعات">👥</h2>
         <div id="groupsList"><p class="note">ما عندك حتى مجموعة دابا.</p></div>
         <label class="field">اسم مجموعة جديدة
           <input id="groupNameInput" type="text" maxlength="60" placeholder="مثال: العائلة">
         </label>
         <div id="groupMembersPick"></div>
-        <button id="createGroupBtn" class="btn primary full">صايب المجموعة</button>
+        <button id="createGroupBtn" class="btn primary full icon-only" aria-label="صايب المجموعة" title="صايب المجموعة" data-speak="صايب المجموعة">➕👥</button>
       </div>
       <div id="groupChatBox" class="wa-chat hidden">
         <div class="wa-head">
@@ -201,10 +201,10 @@
         <div class="chat-head">
           <h2 id="chatTitle"></h2>
           <button id="chatPinBtn" class="btn small" title="ثبت المحادثة">📌</button>
-          <button id="chatRingBtn" class="btn primary">📞 صوني</button>
-          <button id="chatCallBtn" class="btn small" title="مكالمة صوتية مباشرة">🎙️ مكالمة</button>
-          <button id="chatVideoCallBtn" class="btn small" title="مكالمة فيديو">📹 فيديو</button>
-          <button id="chatBlockBtn" class="btn danger small">بلوكي</button>
+          <button id="chatRingBtn" class="btn primary icon-only" aria-label="صوني" title="صوني" data-speak="صوني">📞</button>
+          <button id="chatCallBtn" class="btn small icon-only" title="مكالمة صوتية" aria-label="مكالمة صوتية" data-speak="مكالمة صوتية">🎙️</button>
+          <button id="chatVideoCallBtn" class="btn small icon-only" title="مكالمة فيديو" aria-label="مكالمة فيديو" data-speak="مكالمة فيديو">📹</button>
+          <button id="chatBlockBtn" class="btn danger small icon-only" aria-label="بلوكي" title="بلوكي" data-speak="بلوكي">🚫</button>
         </div>
         <p class="note">اضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
         <input id="chatSearchInput" class="chat-search" type="text" placeholder="🔍 قلب في المحادثة...">
@@ -222,10 +222,10 @@
         <div class="composer">
           <button class="btn sticker-toggle" data-stickers="chat" title="ملصقات">😊</button>
           <label class="btn photo-label" title="صورة">📷<input id="chatPhotoInput" type="file" accept="image/*" class="hidden"></label>
-          <button id="viewOnceBtn" class="btn small" title="صورة تتشاف مرة وحدة">👁️ مرة وحدة: لا</button>
+          <button id="viewOnceBtn" class="btn small" title="صورة تتشاف مرة وحدة">👁️</button>
           <button class="btn" data-schedule="chat" title="رسالة مجدولة">⏰</button>
           <input id="msgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
-          <button id="sendMsgBtn" class="btn primary">صيفط</button>
+          <button id="sendMsgBtn" class="btn primary icon-only" aria-label="صيفط" title="صيفط">➤</button>
         </div>
         <button id="chatTalkBtn" class="talk-btn small-talk">🎙️ اضغط مطولاً باش تهضر</button>
       </div>
@@ -233,18 +233,18 @@
 
     <section id="tab-videos" class="tab hidden">
       <div class="card">
-        <h2 class="page-title"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg>تيك توك</h2>
+        <h2 class="page-title icon-only-title" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></h2>
         <div class="video-search">
           <input id="videoSearchInput" type="text" placeholder="🔍 قلب على أي فيديو...">
-          <button id="videoSearchBtn" class="btn primary small">قلب</button>
+          <button id="videoSearchBtn" class="btn primary small icon-only" aria-label="بحث" title="بحث" data-speak="بحث">🔍</button>
         </div>
         <div class="video-source-tabs" id="videoSourceTabs">
-          <button data-vsource="all" class="active">الكل</button>
-          <button data-vsource="app">في التطبيق</button>
-          <button data-vsource="youtube"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg>يوتيوب</button>
-          <button data-vsource="tiktok"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>تيك توك</button>
-          <button data-vsource="instagram"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg>إنستغرام</button>
-          <button data-vsource="facebook"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg>فيسبوك</button>
+          <button data-vsource="all" class="active icon-only" aria-label="الكل" title="الكل" data-speak="الكل">🌍</button>
+          <button data-vsource="app" class="icon-only" aria-label="في التطبيق" title="في التطبيق" data-speak="في التطبيق">🏠</button>
+          <button data-vsource="youtube" class="icon-only" aria-label="يوتيوب" title="يوتيوب" data-speak="يوتيوب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg></button>
+          <button data-vsource="tiktok" class="icon-only" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></button>
+          <button data-vsource="instagram" class="icon-only" aria-label="إنستغرام" title="إنستغرام" data-speak="إنستغرام"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg></button>
+          <button data-vsource="facebook" class="icon-only" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></button>
         </div>
         <div id="videoExternalResults"></div>
         <label class="field">عنوان الفيديو
@@ -254,13 +254,13 @@
           <select id="videoFilter"><option value="none">بلا فلتر</option><option value="warm">دافئ 🌅</option><option value="cool">بارد ❄️</option><option value="bw">أبيض وأسود 🎞️</option><option value="vivid">ألوان قوية 🌈</option></select>
         </label>
         <select id="videoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-        <label class="btn primary full">🎬 نشري فيديو<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <label class="btn primary full">🎬➕<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="hashtagsRow" class="hashtags-row"></div>
-        <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>المنشورات</h3>
+        <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg></h3>
         <div class="status-add">
           <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="tiktok" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-          <button class="btn primary small" data-page-post="tiktok">نشر</button>
+          <button class="btn primary small" data-page-post="tiktok">➤</button>
         </div>
         <div class="page-posts-tiktok"></div>
         <p class="note">فيديو قصير حتى 3 دقائق، وكيشوفوه غير أصدقائك. اضغطي على الفيديو باش يخدم الصوت.</p>
@@ -270,31 +270,31 @@
 
     <section id="tab-platforms" class="tab hidden">
       <div class="card">
-        <h2>المنصات 🌐</h2>
+        <h2 class="icon-only-title" aria-label="المنصات" title="المنصات" data-speak="المنصات">🌐</h2>
         <div class="platform-tabs" id="platformTabs">
-          <button data-platform-tab="google"><svg class="app-icon" aria-hidden="true"><use href="#icon-google"></use></svg>جوجل</button>
-          <button data-platform-tab="youtube"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg>يوتيوب</button>
-          <button data-platform-tab="tiktok"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>تيك توك</button>
-          <button data-platform-tab="facebook"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg>فيسبوك</button>
-          <button data-platform-tab="instagram"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg>إنستغرام</button>
+          <button data-platform-tab="google" class="icon-only" aria-label="جوجل" title="جوجل" data-speak="جوجل"><svg class="app-icon big" aria-hidden="true"><use href="#icon-google"></use></svg></button>
+          <button data-platform-tab="youtube" class="icon-only" aria-label="يوتيوب" title="يوتيوب" data-speak="يوتيوب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg></button>
+          <button data-platform-tab="tiktok" class="icon-only" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></button>
+          <button data-platform-tab="facebook" class="icon-only" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></button>
+          <button data-platform-tab="instagram" class="icon-only" aria-label="إنستغرام" title="إنستغرام" data-speak="إنستغرام"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg></button>
         </div>
       </div>
       <div class="platform-screen hidden" id="platform-google">
         <div class="wa-head platform-head">
           <div class="wa-avatar platform-avatar"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-google"></use></svg></div>
           <div class="wa-head-info">
-            <div class="wa-name"><span class="bubble platform-label"><span class="msg-text">جوجل</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></div>
+            <div class="wa-name"><span class="bubble platform-label"><button class="speak-btn" title="جوجل" aria-label="جوجل" data-speak="جوجل">🔊</button></span></div>
           </div>
         </div>
         <div class="video-search">
           <input id="platformSearch-google" type="text" placeholder="🔍 قلب في جوجل...">
-          <button class="btn primary small" data-platform-search="google">قلّبي 🔍</button>
+          <button class="btn primary small" data-platform-search="google">🔍</button>
         </div>
         <div class="platform-actions">
-          <button class="btn small" data-google-kind="search">بحث 🔍</button>
-          <button class="btn small" data-google-kind="images">صور 🖼️</button>
-          <button class="btn small" data-google-kind="videos">فيديو 🎬</button>
-          <button class="btn small" data-google-kind="news">أخبار 📰</button>
+          <button class="btn small icon-only" data-google-kind="search" aria-label="بحث" title="بحث" data-speak="بحث">🔍</button>
+          <button class="btn small icon-only" data-google-kind="images" aria-label="صور" title="صور" data-speak="صور">🖼️</button>
+          <button class="btn small icon-only" data-google-kind="videos" aria-label="فيديو" title="فيديو" data-speak="فيديو">🎬</button>
+          <button class="btn small icon-only" data-google-kind="news" aria-label="أخبار" title="أخبار" data-speak="أخبار">📰</button>
         </div>
         <p class="note tiny-note">كيتحل في جوجل ↗</p>
       </div>
@@ -302,22 +302,22 @@
         <div class="wa-head platform-head">
           <div class="wa-avatar platform-avatar"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-youtube"></use></svg></div>
           <div class="wa-head-info">
-            <div class="wa-name"><span class="bubble platform-label"><span class="msg-text">يوتيوب</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></div>
+            <div class="wa-name"><span class="bubble platform-label"><button class="speak-btn" title="يوتيوب" aria-label="يوتيوب" data-speak="يوتيوب">🔊</button></span></div>
           </div>
         </div>
         <div class="video-search">
           <input id="platformSearch-youtube" type="text" placeholder="قلّبي…">
-          <button class="btn primary small" data-platform-search="youtube">قلّبي 🔍</button>
+          <button class="btn primary small" data-platform-search="youtube">🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.youtube.com/" target="_blank" rel="noopener" aria-label="فيديوهات يوتيوب، كيتحل في يوتيوب" title="كيتحل في يوتيوب ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
-          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
+          <a class="btn primary icon-action" href="https://www.youtube.com/" target="_blank" rel="noopener" aria-label="فيديوهات يوتيوب، كيتحل في يوتيوب" title="كيتحل في يوتيوب ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
+          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
         </div>
-                <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg>المنشورات</h3>
+                <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-youtube"></use></svg></h3>
         <div class="status-add">
           <input id="pagePostInput-youtube" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="youtube" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-          <button class="btn primary small" data-page-post="youtube">نشر</button>
+          <button class="btn primary small" data-page-post="youtube">➤</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="youtube"></label>
         </div>
         <div class="page-posts-youtube"></div>
@@ -328,22 +328,22 @@
         <div class="wa-head platform-head">
           <div class="wa-avatar platform-avatar"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-tiktok"></use></svg></div>
           <div class="wa-head-info">
-            <div class="wa-name"><span class="bubble platform-label"><span class="msg-text">تيك توك</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></div>
+            <div class="wa-name"><span class="bubble platform-label"><button class="speak-btn" title="تيك توك" aria-label="تيك توك" data-speak="تيك توك">🔊</button></span></div>
           </div>
         </div>
         <div class="video-search">
           <input id="platformSearch-tiktok" type="text" placeholder="قلّبي…">
-          <button class="btn primary small" data-platform-search="tiktok">قلّبي 🔍</button>
+          <button class="btn primary small" data-platform-search="tiktok">🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.tiktok.com/explore" target="_blank" rel="noopener" aria-label="فيديوهات تيك توك، كيتحل في تيك توك" title="كيتحل في تيك توك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
-          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
+          <a class="btn primary icon-action" href="https://www.tiktok.com/explore" target="_blank" rel="noopener" aria-label="فيديوهات تيك توك، كيتحل في تيك توك" title="كيتحل في تيك توك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
+          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
         </div>
-                <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg>المنشورات</h3>
+                <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg></h3>
         <div class="status-add">
           <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="tiktok" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-          <button class="btn primary small" data-page-post="tiktok">نشر</button>
+          <button class="btn primary small" data-page-post="tiktok">➤</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="tiktok"></label>
         </div>
         <div class="page-posts-tiktok"></div>
@@ -354,22 +354,22 @@
         <div class="wa-head platform-head">
           <div class="wa-avatar platform-avatar"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-facebook"></use></svg></div>
           <div class="wa-head-info">
-            <div class="wa-name"><span class="bubble platform-label"><span class="msg-text">فيسبوك</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></div>
+            <div class="wa-name"><span class="bubble platform-label"><button class="speak-btn" title="فيسبوك" aria-label="فيسبوك" data-speak="فيسبوك">🔊</button></span></div>
           </div>
         </div>
         <div class="video-search">
           <input id="platformSearch-facebook" type="text" placeholder="قلّبي…">
-          <button class="btn primary small" data-platform-search="facebook">قلّبي 🔍</button>
+          <button class="btn primary small" data-platform-search="facebook">🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.facebook.com/watch/" target="_blank" rel="noopener" aria-label="فيديوهات فيسبوك، كيتحل في فيسبوك" title="كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
-          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
+          <a class="btn primary icon-action" href="https://www.facebook.com/watch/" target="_blank" rel="noopener" aria-label="فيديوهات فيسبوك، كيتحل في فيسبوك" title="كيتحل في فيسبوك ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
+          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
         </div>
-                <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg>المنشورات</h3>
+                <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-facebook"></use></svg></h3>
         <div class="status-add">
           <input id="pagePostInput-facebook" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="facebook" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-          <button class="btn primary small" data-page-post="facebook">نشر</button>
+          <button class="btn primary small" data-page-post="facebook">➤</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="facebook"></label>
         </div>
         <div class="page-posts-facebook"></div>
@@ -380,22 +380,22 @@
         <div class="wa-head platform-head">
           <div class="wa-avatar platform-avatar"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-instagram"></use></svg></div>
           <div class="wa-head-info">
-            <div class="wa-name"><span class="bubble platform-label"><span class="msg-text">إنستغرام</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></div>
+            <div class="wa-name"><span class="bubble platform-label"><button class="speak-btn" title="إنستغرام" aria-label="إنستغرام" data-speak="إنستغرام">🔊</button></span></div>
           </div>
         </div>
         <div class="video-search">
           <input id="platformSearch-instagram" type="text" placeholder="قلّبي…">
-          <button class="btn primary small" data-platform-search="instagram">قلّبي 🔍</button>
+          <button class="btn primary small" data-platform-search="instagram">🔍</button>
         </div>
         <div class="platform-actions">
-          <a class="btn primary icon-action" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="فيديوهات إنستغرام، كيتحل في إنستغرام" title="كيتحل في إنستغرام ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a>
-          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>التطبيق</span></button>
+          <a class="btn primary icon-action" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="فيديوهات إنستغرام، كيتحل في إنستغرام" title="كيتحل في إنستغرام ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
+          <button class="btn small icon-action" data-platform-videos="x" aria-label="فيديوهات التطبيق"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
         </div>
-                <h3 class="page-title"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg>المنشورات</h3>
+                <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-instagram"></use></svg></h3>
         <div class="status-add">
           <input id="pagePostInput-instagram" type="text" placeholder="كتب منشور…" maxlength="2000">
           <select class="vis-select" data-page-visibility="instagram" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
-          <button class="btn primary small" data-page-post="instagram">نشر</button>
+          <button class="btn primary small" data-page-post="instagram">➤</button>
           <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="instagram"></label>
         </div>
         <div class="page-posts-instagram"></div>
@@ -406,19 +406,19 @@
 
     <section id="tab-code" class="tab hidden">
       <div class="card center">
-        <h2>كيو آر ديالي</h2>
+        <h2 class="icon-only-title" aria-label="كيو آر ديالي" title="كيو آر ديالي" data-speak="كيو آر ديالي">🔳</h2>
         <img id="qrImg" alt="رمز QR ديالي" width="240" height="240">
         <p class="my-code" id="myCode" dir="ltr"></p>
         <p>شارك هاد الرمز ولا الكود مع صحابك باش يصيفطو ليك طلب صداقة.</p>
-        <button id="shareCodeBtn" class="btn primary full">بارطاجي الكود</button>
+        <button id="shareCodeBtn" class="btn primary full icon-only" aria-label="بارطاجي الكود" title="بارطاجي الكود" data-speak="بارطاجي الكود">📤</button>
       </div>
       <div class="card">
-        <h2>زيد صديق بالكود</h2>
+        <h2 class="icon-only-title" aria-label="زيد صديق بالكود" title="زيد صديق بالكود" data-speak="زيد صديق بالكود">➕👤</h2>
         <label class="field">كود الصديق
           <input id="friendCodeInput" type="text" dir="ltr" maxlength="14" placeholder="XXXXXXXXXX" autocapitalize="characters">
         </label>
-        <button id="addFriendBtn" class="btn big primary full">صيفط طلب صداقة</button>
-        <button id="scanBtn" class="btn full">📷 سكاني كيو آر بالكاميرا</button>
+        <button id="addFriendBtn" class="btn big primary full icon-only" aria-label="صيفط طلب صداقة" title="صيفط طلب صداقة" data-speak="صيفط طلب صداقة">➕👤</button>
+        <button id="scanBtn" class="btn full icon-only" aria-label="سكاني بالكاميرا" title="سكاني بالكاميرا" data-speak="سكاني بالكاميرا">📷</button>
         <video id="scanVideo" class="hidden" playsinline></video>
         <div id="outgoingBox"></div>
       </div>
@@ -426,11 +426,11 @@
 
     <section id="tab-settings" class="tab hidden">
       <div class="card">
-        <h2>الإعدادات ⚙️</h2>
+        <h2 class="icon-only-title" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️</h2>
         <label class="field">الاسم
           <input id="setName" type="text" maxlength="40">
         </label>
-        <button id="saveNameBtn" class="btn primary">حفظ الاسم</button>
+        <button id="saveNameBtn" class="btn primary icon-only" aria-label="حفظ" title="حفظ">💾</button>
         <h3>الصورة الشخصية 🖼️</h3>
         <div class="avatar-picker">
           <div id="myAvatarPreview" class="avatar big-avatar">💗</div>
@@ -491,7 +491,7 @@
             <option value="robot">روبوت 🤖</option>
           </select>
         </label>
-        <button id="voicePreviewBtn" class="btn full">🎙️ جرّبي الصوت</button>
+        <button id="voicePreviewBtn" class="btn full icon-only" aria-label="جرّبي الصوت" title="جرّبي الصوت" data-speak="جرّبي الصوت">🎙️</button>
         <p class="note">الصوت المختار كيتبدل في المقاطع الصوتية اللي كتصيفطيها للأصدقاء والمساعدين.</p>
         <label class="switch-row">تشغيل الصوت تلقائياً
           <input type="checkbox" id="setAutoplay" checked>
@@ -514,15 +514,15 @@
         <div id="closeFriendsList"><p class="note">ما عندك أصدقاء دابا.</p></div>
         <h3>المحظورون 🚫</h3>
         <div id="blockedList"><p class="note">ما كاين حتى واحد محظور.</p></div>
-        <button id="resetSettingsBtn" class="btn danger full">رجوع الإعدادات كيف كانت</button>
+        <button id="resetSettingsBtn" class="btn danger full icon-only" aria-label="رجوع الإعدادات كيف كانت" title="رجوع الإعدادات كيف كانت">↩️</button>
         <h3>🔒 دخول خاص</h3>
         <div id="privateUnlockBox">
           <label class="field">الكود السري
             <input id="privateCodeInput" type="text" dir="ltr" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off">
           </label>
-          <button id="privateUnlockBtn" class="btn primary full">فتح</button>
+          <button id="privateUnlockBtn" class="btn primary full icon-only" aria-label="فتح" title="فتح">🔓</button>
         </div>
-        <button id="privateOpenBtn" class="btn big primary full hidden">💗 محادثتي الخاصة</button>
+        <button id="privateOpenBtn" class="btn big primary full hidden icon-only" aria-label="محادثتي الخاصة" title="محادثتي الخاصة" data-speak="محادثتي الخاصة">💗</button>
       </div>
     </section>
 
@@ -560,7 +560,7 @@
 
     <section id="tab-assistants" class="tab hidden">
       <div id="assistantsListBox" class="card">
-        <h2>المساعدون 🤖</h2>
+        <h2 class="icon-only-title" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖</h2>
         <p class="note">اختاري مساعد وتهضري معاه بالكتابة ولا بالصوت، وغادي يجاوبك هنا.</p>
         <div id="assistantsList"></div>
       </div>
@@ -596,16 +596,16 @@
 
     <section id="tab-notifications" class="tab hidden">
       <div class="card">
-        <h2>الإشعارات 🔔</h2>
+        <h2 class="icon-only-title" aria-label="الإشعارات" title="الإشعارات" data-speak="الإشعارات">🔔</h2>
         <p class="note">الإشعارات كيوصلوك والتطبيق محلول. إلا كان مسدود، غادي تلقايهم هنا ملي تحليه.</p>
         <div id="notificationsList"><p class="note">ما كاين حتى إشعار.</p></div>
-        <button id="notifReadBtn" class="btn full">علّم الكل كمقروء ✅</button>
-        <button class="btn full" data-back-home>رجوع للرئيسية 🏠</button>
+        <button id="notifReadBtn" class="btn full icon-only" aria-label="علّم الكل كمقروء" title="علّم الكل كمقروء">✅</button>
+        <button class="btn full icon-only" data-back-home aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
       </div>
     </section>
     <section id="tab-profile" class="tab hidden">
       <div class="card" id="profileBox"><p class="note">كنحمّل الملف…</p></div>
-      <button class="btn full" data-back-home>رجوع للرئيسية 🏠</button>
+      <button class="btn full icon-only" data-back-home aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
     </section>
     <div id="callOverlay" class="ring-overlay hidden">
       <div class="ring-card">
@@ -614,19 +614,19 @@
         <video id="localVideo" autoplay playsinline muted></video>
         <audio id="remoteAudio" autoplay></audio>
         <div class="ring-actions">
-          <button id="callAcceptBtn" class="btn big primary hidden">جاوب ✅</button>
-          <button id="callEndBtn" class="btn big danger">قطع 📴</button>
+          <button id="callAcceptBtn" class="btn big primary hidden icon-only" aria-label="جاوب" title="جاوب">✅</button>
+          <button id="callEndBtn" class="btn big danger icon-only" aria-label="قطع" title="قطع">📴</button>
         </div>
       </div>
     </div>
     <nav class="bottomnav">
-      <button data-tab="home" class="nav-btn active">🏠<span>الرئيسية</span></button>
-      <button data-tab="chat" class="nav-btn"><svg class="app-icon nav" aria-hidden="true"><use href="#icon-whatsapp"></use></svg><span>المحادثات</span></button>
-      <button data-tab="assistants" class="nav-btn">🤖<span>المساعدون</span></button>
-      <button data-tab="videos" class="nav-btn"><svg class="app-icon nav" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></button>
-      <button data-tab="platforms" class="nav-btn">🌐<span>المنصات</span></button>
-      <button data-tab="code" class="nav-btn">🔳<span>الكود</span></button>
-      <button data-tab="settings" class="nav-btn">⚙️<span>الإعدادات</span></button>
+      <button data-tab="home" class="nav-btn active icon-only" aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
+      <button data-tab="chat" class="nav-btn icon-only" aria-label="المحادثات" title="المحادثات" data-speak="المحادثات"><svg class="app-icon nav" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></button>
+      <button data-tab="assistants" class="nav-btn icon-only" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖</button>
+      <button data-tab="videos" class="nav-btn icon-only" aria-label="الفيديوهات" title="الفيديوهات" data-speak="الفيديوهات"><svg class="app-icon nav" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
+      <button data-tab="platforms" class="nav-btn icon-only" aria-label="المنصات" title="المنصات" data-speak="المنصات">🌐</button>
+      <button data-tab="code" class="nav-btn icon-only" aria-label="الكود" title="الكود" data-speak="الكود">🔳</button>
+      <button data-tab="settings" class="nav-btn icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️</button>
     </nav>
   </div>
 
