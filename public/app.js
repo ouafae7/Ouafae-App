@@ -1481,10 +1481,10 @@ document.querySelectorAll('[data-platform-tile]').forEach((b) => b.addEventListe
 let videosCache = [], videoObserver = null;
 let videoQuery = '', videoSource = 'all';
 const VIDEO_SOURCES = {
-  youtube: { name:'يوتيوب', icon:'▶️', url:(q) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) },
-  tiktok: { name:'تيك توك', icon:'🎵', url:(q) => 'https://www.tiktok.com/search?q=' + encodeURIComponent(q) },
-  instagram: { name:'إنستغرام', icon:'📸', url:(q) => 'https://www.instagram.com/explore/search/keyword/?q=' + encodeURIComponent(q) },
-  facebook: { name:'فيسبوك', icon:'👍', url:(q) => 'https://www.facebook.com/search/videos/?q=' + encodeURIComponent(q) },
+  youtube: { name:'يوتيوب', icon:'youtube', url:(q) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) },
+  tiktok: { name:'تيك توك', icon:'tiktok', url:(q) => 'https://www.tiktok.com/search?q=' + encodeURIComponent(q) },
+  instagram: { name:'إنستغرام', icon:'instagram', url:(q) => 'https://www.instagram.com/explore/search/keyword/?q=' + encodeURIComponent(q) },
+  facebook: { name:'فيسبوك', icon:'facebook', url:(q) => 'https://www.facebook.com/search/videos/?q=' + encodeURIComponent(q) },
 };
 function renderExternalVideoResults() {
   const box = $('#videoExternalResults');
@@ -1492,10 +1492,10 @@ function renderExternalVideoResults() {
   const keys = videoSource === 'all' ? Object.keys(VIDEO_SOURCES) : [videoSource];
   box.innerHTML = keys.map((k) => {
     const src = VIDEO_SOURCES[k];
-    return `<div class="external-video-card"><div class="ext-icon">${src.icon}</div>
+    return `<div class="external-video-card"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-${src.icon}"></use></svg>
       <div class="fav-body"><b>${src.name}</b>
-      <div class="bubble" style="max-width:100%"><span class="msg-text">قلب على «${esc(videoQuery)}» في ${src.name}</span><button class="speak-btn" title="اسمع">🔊</button></div></div>
-      <a href="${src.url(videoQuery)}" target="_blank" rel="noopener">فتح البحث ↗️</a></div>`;
+      <div class="bubble" style="max-width:100%"><span class="msg-text">«${esc(videoQuery)}»</span><button class="speak-btn" title="اسمع">🔊</button></div></div>
+      <a class="btn primary small icon-action" href="${src.url(videoQuery)}" target="_blank" rel="noopener" aria-label="بحث ${src.name}، كيتحل في ${src.name}" title="كيتحل في ${src.name} ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg><span>الفيديوهات</span></a></div>`;
   }).join('');
 }
 async function runVideoSearch() {

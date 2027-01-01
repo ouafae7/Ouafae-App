@@ -264,3 +264,16 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .post .reel-actions{position:static;flex-direction:row;flex-wrap:wrap;margin-top:8px}
 .post .reel-actions button{background:var(--card);color:var(--primary);border-color:var(--primary-light);min-width:0}
 .post .reel-comments{position:static;max-height:none}
+
+/* أيقونات المنصات المعروفة + كتابة قليلة */
+.app-icon{width:22px;height:22px;flex:none;vertical-align:-6px}
+.app-icon.big{width:30px;height:30px}
+.app-icon.huge{width:44px;height:44px}
+.app-icon.nav{width:26px;height:26px}
+.page-tabs button,.platform-tabs button,.video-source-tabs button{display:inline-flex;align-items:center;gap:7px;padding:8px 14px}
+.page-title{display:flex;align-items:center;gap:9px}
+.platform-avatar{background:transparent!important;display:flex;align-items:center;justify-content:center}
+.icon-action{display:inline-flex!important;align-items:center;gap:9px;text-decoration:none}
+.platform-actions{align-items:center}
+.tiny-note{font-size:.78rem;margin:6px 2px;opacity:.85}
+.external-video-card{gap:10px;padding:10px 12px}
