@@ -48,8 +48,7 @@ function setTicksIn(boxSel, status) {
     t.setAttribute('aria-label', TICK_LABEL[status]);
   });
 }
-const BADGE_NAMES = { whatsapp:'واتساب', facebook:'فيسبوك', tiktok:'تيك توك', instagram:'إنستغرام',
-  youtube:'يوتيوب', google:'جوجل', assistants:'المساعدون', settings:'الإعدادات' };
+const BADGE_NAMES = { whatsapp:'واتساب', settings:'الإعدادات' };
 let lastBadges = {};
 function renderBadges(badges, announce) {
   if (!badges) return;
@@ -242,69 +241,50 @@ function findFriend(uid) { return state.friends.find((f) => f.user.id === uid)?.
 
 // ---------- tabs ----------
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-let currentPlatform = 'google';
-const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', assistants:'المساعدون', videos:'الفيديوهات', platforms:'المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
+const TAB_NAMES = { chat:'المحادثات', code:'الكود', settings:'الإعدادات', notifications:'الإشعارات', profile:'الملف' };
 function showTab(name, silent = false) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
   $('#tab-' + name).classList.remove('hidden');
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   if (!silent && TAB_NAMES[name]) guideSpeak(TAB_NAMES[name], true);
-  if (name === 'videos') loadVideos();
-  if (name === 'platforms') showPlatform(currentPlatform || 'google', true);
   syncPager(name);
 }
 
 
-// ---------- الصفحات: واتساب/فيسبوك/تيك توك/إنستغرام/جوجل/المساعدون/الإعدادات ----------
+// ---------- الصفحات: واتساب/الإعدادات فقط (v38) ----------
 const PAGES = [
   { name:'واتساب', tab:'chat', theme:'whatsapp' },
-  { name:'فيسبوك', tab:'home', theme:'facebook' },
-  { name:'تيك توك', tab:'videos', theme:'tiktok' },
-  { name:'إنستغرام', tab:'platforms', platform:'instagram', theme:'instagram' },
-  { name:'يوتيوب', tab:'platforms', platform:'youtube', theme:'youtube' },
-  { name:'جوجل', tab:'platforms', platform:'google', theme:'google' },
-  { name:'المساعدون', tab:'assistants', theme:'assistants' },
   { name:'الإعدادات', tab:'settings', theme:'settings' },
 ];
 // كل صفحة باللون ديال التطبيق ديالها
 function applyPageTheme() {
-  const key = (PAGES[currentPage] && PAGES[currentPage].theme) || 'facebook';
+  const key = (PAGES[currentPage] && PAGES[currentPage].theme) || 'whatsapp';
   document.body.className = document.body.className.replace(/\bpage-theme-\w+\b/g, '').trim();
   document.body.classList.add('page-theme-' + key);
   document.body.dataset.pageTheme = key;
 }
-let currentPage = 1;
+let currentPage = 0;
 function renderPageDots() {
   const dots = $('#pageDots');
   if (dots) dots.innerHTML = PAGES.map((_, i) => `<span class="${i === currentPage ? 'active' : ''}"></span>`).join('');
   document.querySelectorAll('[data-page]').forEach((b) => b.classList.toggle('active', Number(b.dataset.page) === currentPage));
   applyPageTheme();
 }
-function syncPager(tab) {
-  let idx = PAGES.findIndex((pg) => pg.tab === tab && (!pg.platform || pg.platform === currentPlatform));
-  if (tab === 'code') idx = 1;
-  if (idx >= 0) currentPage = idx;
-  renderPageDots();
-}
 function showPage(i, silent = false) {
   exitChatFull();
-  if (window.guestMode) i = Math.max(1, Math.min(5, i));
   currentPage = Math.max(0, Math.min(PAGES.length - 1, i));
   const pg = PAGES[currentPage];
-  if (pg.platform) currentPlatform = pg.platform;
   showTab(pg.tab, true);
-  if (pg.platform) showPlatform(pg.platform, true);
-  if (pg.name === 'فيسبوك') loadPlatformVideos('facebook', 'fbReels');
-  if (pg.name === 'تيك توك' && window.loadPagePosts) loadPagePosts('tiktok');
   renderPageDots();
   if (!silent) guideSpeak(`صفحة ${pg.name}`, true);
-  // فتح الصفحة كيمسح البادجة الحمراء ديالها (واتساب/المساعدون: حتى تتقرا المحادثة)
-  const badgeKey = pg.theme;
-  if (me && !window.guestMode && ['facebook','tiktok','instagram','youtube','google'].includes(badgeKey))
-    api('/api/badges/seen', { method:'POST', body: JSON.stringify({ page: badgeKey }) })
-      .then((r) => renderBadges(r.badges, false)).catch(()=>{});
-  else if (me && !window.guestMode) refreshBadges(false);
+  if (me) refreshBadges(false);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function syncPager(tab) {
+  let idx = PAGES.findIndex((pg) => pg.tab === tab);
+  if (tab === 'code') idx = 0;
+  if (idx >= 0) currentPage = idx;
+  renderPageDots();
 }
 document.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => showPage(Number(b.dataset.page))));
 document.querySelectorAll('[data-goto-page]').forEach((b) => b.addEventListener('click', () => showPage(Number(b.dataset.gotoPage))));
@@ -325,8 +305,6 @@ document.querySelectorAll('[data-shortcut]').forEach((b) => b.addEventListener('
   else if (kind === 'page-video') { const el = document.querySelector(`[data-page-video="${arg}"]`); if (el) el.click(); }
   else if (kind === 'notifications') $('#notifBtn').click();
   else if (kind === 'profile') $('#myProfileBtn').click();
-  else if (kind === 'following') { const t = document.querySelector('[data-vsource="app"]'); if (t) t.click(); shortcutScroll('videoFeed'); }
-  else if (kind === 'translator') { showPage(6, true); setTimeout(() => { const t = document.querySelector('[data-assistant="translator"]'); if (t) t.click(); }, 80); }
   else if (kind === 'call') {
     const box = $('#chatBox');
     if (box && !box.classList.contains('hidden')) $(arg === 'video' ? '#chatVideoCallBtn' : '#chatCallBtn').click();
@@ -387,7 +365,7 @@ function enterChatFull(kind) {
   if (!was) { try { history.pushState({ chatFull: kind }, ''); } catch {} }
   setTimeout(() => {
     const box = { chat:'#messages', group:'#groupMessages',
-      private:'#privateMessages', assistant:'#assistantMessages' }[kind];
+      }[kind];
     const el = box && $(box); if (el) el.scrollTop = el.scrollHeight;
   }, 60);
 }
@@ -401,7 +379,7 @@ function exitChatFull(fromPop = false) {
 window.addEventListener('popstate', () => {
   if (!document.body.classList.contains('chat-full')) return;
   const back = { chat:'#chatBackBtn', group:'#groupBackBtn',
-    private:'#privateBackBtn', assistant:'#assistantBackBtn' }[chatFullKind];
+    }[chatFullKind];
   exitChatFull(true);
   const btn = back && $(back); if (btn) btn.click();
 });
@@ -490,7 +468,7 @@ function setupTalkButton(btn, getTarget, onSend) {
         let blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 800) return toast('المقطع قصير بزاف، عاود');
         const duration = (Date.now() - startedAt) / 1000;
-        // تغيير الصوت إلا اختارت تأثير في الإعدادات (الأصدقاء والمساعدون والمحادثة الخاصة)
+        // تغيير الصوت إلا اختارت تأثير في الإعدادات
         if (settings.voiceEffect && settings.voiceEffect !== 'natural') {
           try { blob = await transformVoiceBlob(blob, settings.voiceEffect); }
           catch { toast('تغيير الصوت ما خدمش هاد المرة، تصيفط بصوتك الطبيعي'); }
@@ -911,293 +889,6 @@ $('#resetSettingsBtn').addEventListener('click', () => {
 });
 
 
-// ---------- محادثة خاصة (غير بالكود السري) ----------
-let privateToken = localStorage.getItem('wafaa_private_token') || '';
-let privatePoll = null;
-async function privateApi(path, opts = {}) {
-  const res = await fetch(path, { ...opts,
-    headers: { 'Content-Type':'application/json',
-      ...(token ? { Authorization:'Bearer ' + token } : {}),
-      ...(privateToken ? { 'x-private-token': privateToken } : {}),
-      ...(opts.headers || {}) } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'وقع مشكل، عاود المحاولة');
-  return data;
-}
-function privateUiState() {
-  $('#privateOpenBtn').classList.toggle('hidden', !privateToken);
-  $('#privateUnlockBox').classList.toggle('hidden', !!privateToken);
-}
-let privateSeenVoices = null;
-function privateMsgHtml(m) {
-  const ticks = (m.sender === 'wafaa' && m.type !== 'deleted') ? ticksHtml(m.status) : '';
-  const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
-  if (m.type === 'ring')
-    return `<div class="bubble ring-bubble" data-pmid="${m.id}" ${msgData(m)}>🔔 رنيتي على Muse<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  const fromName = m.sender === 'wafaa' ? 'أنا' : 'Muse';
-  const delBtn = m.sender === 'wafaa' ? `<button class="del-btn" title="حذف للجميع" data-delkind="private" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
-  if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-pmid="${m.id}" ${msgData(m)}>🚫 تحذفات الرسالة<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'photo')
-    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}" ${msgData(m)}><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}" ${msgData(m)}><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'private:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'voice') {
-    const src = `${m.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}`;
-    const label = m.sender === 'wafaa' ? '🎙️ صوتك' : '🔊 صوت Muse';
-    const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
-    return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}" ${msgData(m)}><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'private:' + m.id)}${cap}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  }
-  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}" ${msgData(m)}><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-}
-// مؤشر «كيكتب…» فوري: ملي آخر رسالة ديالي وباقي ما تجاوباتش، كيبان مباشرة بلا ما نستناو
-function typingBubbleHtml(messages, mySender, name) {
-  const last = messages[messages.length - 1];
-  if (!last || last.sender !== mySender) return '';
-  if (Date.now() - last.createdAt > 4 * 60 * 1000) return '';
-  return `<div class="bubble typing-bubble" data-speak="${name} كيكتب"><span class="msg-text">${name} كيكتب<span class="typing-dots"><i>.</i><i>.</i><i>.</i></span></span></div>`;
-}
-async function refreshPrivateMessages() {
-  if (!privateToken) return;
-  try {
-    const { messages } = await privateApi('/api/private/messages');
-    // تشغيل تلقائي لصوت Muse الجديد (إلا كان الإعداد خدام)
-    const museVoices = messages.filter((m) => m.type === 'voice' && m.sender === 'muse');
-    if (privateSeenVoices === null) {
-      privateSeenVoices = new Set(museVoices.map((m) => m.id));
-    } else if (settings.autoplay) {
-      for (const m of museVoices) {
-        if (!privateSeenVoices.has(m.id) && Date.now() - m.createdAt < 5 * 60 * 1000) {
-          privateSeenVoices.add(m.id);
-          new Audio(`${m.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}`)
-            .play().catch(() => toast('🔊 وصل صوت من Muse، ضغط على التشغيل'));
-          vibrate([120, 60, 120]);
-        }
-      }
-    } else museVoices.forEach((m) => privateSeenVoices.add(m.id));
-    const box = $('#privateMessages');
-    const html = (messages.map(privateMsgHtml).join('') + typingBubbleHtml(messages, 'wafaa', 'Muse')) || '<p class="note">بدا المحادثة 👋</p>';
-    if (box.innerHTML !== html) {
-      box.innerHTML = html;
-      box.scrollTop = box.scrollHeight;
-    }
-    privateUiState();
-  } catch {
-    privateToken = ''; localStorage.removeItem('wafaa_private_token'); privateUiState();
-  }
-}
-async function openPrivateChat() {
-  if (!privateToken) return;
-  showTab('private', true); enterChatFull('private'); guideSpeak('محادثتك الخاصة مع ميوز');
-  await refreshPrivateMessages();
-  clearInterval(privatePoll);
-  privatePoll = setInterval(() => {
-    if (!$('#tab-private').classList.contains('hidden')) refreshPrivateMessages();
-  }, 3000);
-}
-$('#privateUnlockBtn').addEventListener('click', async () => {
-  const code = $('#privateCodeInput').value.trim();
-  if (!code) return toast('دخل الكود السري');
-  try {
-    const r = await privateApi('/api/private/unlock', { method:'POST', body: JSON.stringify({ code }) });
-    privateToken = r.privateToken;
-    localStorage.setItem('wafaa_private_token', privateToken);
-    $('#privateCodeInput').value = '';
-    privateUiState(); toast('تفتحات المحادثة الخاصة 💗');
-    openPrivateChat();
-  } catch (e) { toast(e.message); }
-});
-$('#privateOpenBtn').addEventListener('click', openPrivateChat);
-$('#privateBackBtn').addEventListener('click', () => { exitChatFull(); showTab('settings'); });
-$('#privateLockBtn').addEventListener('click', async () => {
-  try { await privateApi('/api/private/lock', { method:'POST', body:'{}' }); } catch {}
-  privateToken = ''; localStorage.removeItem('wafaa_private_token');
-  clearInterval(privatePoll); privateUiState(); exitChatFull(); showTab('settings');
-  toast('تقفلت المحادثة 🔒');
-});
-async function sendPrivateText() {
-  const text = $('#privateMsgInput').value.trim();
-  if (!text) return;
-  try {
-    await privateApi('/api/private/messages', { method:'POST', body: JSON.stringify({ text }) });
-    $('#privateMsgInput').value = '';
-    $('#privateMsgInput').dispatchEvent(new Event('input'));
-    await refreshPrivateMessages();
-  } catch (e) { toast(e.message); }
-}
-$('#privateSendBtn').addEventListener('click', sendPrivateText);
-$('#privateMsgInput').addEventListener('input', (e) => {
-  const has = !!e.target.value.trim();
-  $('#privateSendBtn').classList.toggle('hidden', !has);
-  $('#privateTalkBtn').classList.toggle('hidden', has);
-});
-setupTalkButton($('#privateTalkBtn'), () => (privateToken ? { id: 'muse' } : null), async (payload) => {
-  await privateApi('/api/private/voice', { method:'POST', body: JSON.stringify(payload) });
-  await refreshPrivateMessages();
-});
-$('#privateRingBtn').addEventListener('click', async () => {
-  const btn = $('#privateRingBtn'), status = $('#privateStatus');
-  btn.disabled = true;
-  try {
-    await privateApi('/api/private/ring', { method:'POST', body:'{}' });
-    status.textContent = '🔔 كنرن على Muse… غادي تجاوبك هنا قريب 💗';
-    status.classList.remove('hidden');
-    vibrate([200, 100, 200]);
-    ringSound(true); setTimeout(stopRingSound, 2500);
-    await refreshPrivateMessages();
-  } catch (e) { toast(e.message); }
-  setTimeout(() => { btn.disabled = false; }, 15000);
-});
-$('#privateMsgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendPrivateText(); });
-
-// ---------- المساعدون 🤖 ----------
-const ASSISTANTS = [
-  { id:'muse', name:'Muse', icon:'💗', desc:'محادثتك الخاصة، غير بالكود السري' },
-  { id:'teacher', name:'المعلمة', icon:'👩‍🏫', desc:'كتشرح ليك الدروس ببساطة' },
-  { id:'story', name:'الحكواتية', icon:'📖', desc:'كتعاود ليك قصص وحكايات' },
-  { id:'translator', name:'المترجمة', icon:'🌍', desc:'ترجمة عربي، فرنسي، إنجليزي' },
-  { id:'health', name:'مساعدة الصحة', icon:'🩺', desc:'معلومات صحية عامة فقط' },
-  { id:'news', name:'مساعدة الأخبار', icon:'📰', desc:'أخبار المغرب من مصادر موثوقة' },
-  { id:'quran', name:'مساعدة القرآن والأذكار', icon:'📿', desc:'قرآن وأذكار من مصادر موثوقة' },
-  { id:'writer', name:'كاتبة المنشورات', icon:'✍️', desc:'منشورات وعناوين فيديو' },
-  { id:'chef', name:'الشيف', icon:'👩‍🍳', desc:'وصفات وأفكار للطبخ' },
-];
-let currentAssistant = null, assistantPoll = null, assistantSeenVoices = null;
-function renderAssistants() {
-  $('#assistantsList').innerHTML = ASSISTANTS.map((a) => {
-    const kind = a.id === 'muse' ? 'private' : 'assistant';
-    const target = a.id === 'muse' ? 'muse' : a.id;
-    const marked = markedUnread.has(convKey(kind, target));
-    return `<div class="friend-row${marked ? ' unread-marked' : ''}" data-conv-kind="${kind}" data-conv-target="${target}" data-conv-name="${esc(a.name)}">
-    <div class="avatar">${a.icon}</div>
-    <div class="friend-info"><div>${esc(a.name)}${marked ? ' <span class="unread-dot">🔴</span>' : ''}</div>
-    <div class="offline">${esc(a.desc)}</div></div>
-    <button class="btn primary icon-only" data-assistant="${a.id}" aria-label="هضري معاها" title="هضري معاها" data-speak="هضري معاها">💬</button></div>`; }).join('');
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-assistant]');
-  if (!b) return;
-  const a = ASSISTANTS.find((x) => x.id === b.dataset.assistant);
-  if (!a) return;
-  if (a.id === 'muse') {
-    // Muse كتبقى محمية بالكود السري كيف ما هي
-    if (privateToken) openPrivateChat();
-    else {
-      showTab('settings', true);
-      guideSpeak('محادثة ميوز خاصة، دخلي الكود السري في الإعدادات');
-      toast('🔒 دخلي الكود السري في الإعدادات باش تفتحي محادثة Muse');
-    }
-    return;
-  }
-  openAssistant(a);
-});
-function assistantMsgHtml(m) {
-  const ticks = (m.sender === 'user' && m.type !== 'deleted') ? ticksHtml(m.status) : '';
-  const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
-  if (m.type === 'ring')
-    return `<div class="bubble ring-bubble" data-amid="${m.id}" ${msgData(m)}>🔔 رنيتي على ${esc(currentAssistant.name)}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  const fromName = m.sender === 'user' ? 'أنا' : currentAssistant.name;
-  const delBtn = m.sender === 'user' ? `<button class="del-btn" title="حذف للجميع" data-delkind="assistant" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
-  if (m.type === 'deleted')
-    return `<div class="bubble deleted-bubble" data-amid="${m.id}" ${msgData(m)}>🚫 تحذفات الرسالة<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'photo')
-    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}" ${msgData(m)}><img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}" ${msgData(m)}><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'asst:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  if (m.type === 'voice') {
-    const src = `${m.audioUrl}?token=${encodeURIComponent(token)}`;
-    const label = m.sender === 'user' ? '🎙️ صوتك' : `🔊 صوت ${esc(currentAssistant.name)}`;
-    const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
-    return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}" ${msgData(m)}><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'asst:' + m.id)}${cap}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  }
-  return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}" ${msgData(m)}><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'asst:' + m.id)}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-}
-async function refreshAssistantMessages() {
-  if (!currentAssistant) return;
-  try {
-    const { messages } = await api(`/api/assistants/${currentAssistant.id}/messages`);
-    const voices = messages.filter((m) => m.type === 'voice' && m.sender === 'assistant');
-    if (assistantSeenVoices === null) {
-      assistantSeenVoices = new Set(voices.map((m) => m.id));
-    } else if (settings.autoplay) {
-      for (const m of voices) {
-        if (!assistantSeenVoices.has(m.id) && Date.now() - m.createdAt < 5 * 60 * 1000) {
-          assistantSeenVoices.add(m.id);
-          new Audio(`${m.audioUrl}?token=${encodeURIComponent(token)}`)
-            .play().catch(() => toast(`🔊 وصل صوت من ${currentAssistant.name}، ضغط على التشغيل`));
-          vibrate([120, 60, 120]);
-        }
-      }
-    } else voices.forEach((m) => assistantSeenVoices.add(m.id));
-    const box = $('#assistantMessages');
-    const html = (messages.map(assistantMsgHtml).join('') + typingBubbleHtml(messages, 'user', currentAssistant ? currentAssistant.name : 'المساعدة')) || '<p class="note">بدا المحادثة 👋</p>';
-    if (box.innerHTML !== html) { box.innerHTML = html; box.scrollTop = box.scrollHeight; }
-    refreshBadges(false);
-  } catch (e) { toast(e.message); }
-}
-async function openAssistant(a) {
-  currentAssistant = a;
-  assistantSeenVoices = null;
-  showTab('assistants', true);
-  guideSpeak(`محادثة مع ${a.name}`);
-  $('#assistantsListBox').classList.add('hidden');
-  $('#assistantChatBox').classList.remove('hidden');
-  enterChatFull('assistant');
-  $('#assistantAvatar').textContent = a.icon;
-  $('#assistantName').textContent = a.name;
-  $('#assistantDesc').textContent = a.desc;
-  $('#assistantStatus').classList.add('hidden');
-  await refreshAssistantMessages();
-  clearInterval(assistantPoll);
-  assistantPoll = setInterval(() => {
-    if (currentAssistant && !$('#tab-assistants').classList.contains('hidden')
-        && !$('#assistantChatBox').classList.contains('hidden')) refreshAssistantMessages();
-  }, 3000);
-}
-$('#assistantBackBtn').addEventListener('click', () => {
-  exitChatFull();
-  currentAssistant = null; clearInterval(assistantPoll);
-  $('#assistantChatBox').classList.add('hidden');
-  $('#assistantsListBox').classList.remove('hidden');
-  guideSpeak('المساعدون', true);
-});
-async function sendAssistantText() {
-  const text = $('#assistantMsgInput').value.trim();
-  if (!text || !currentAssistant) return;
-  try {
-    await api(`/api/assistants/${currentAssistant.id}/messages`, { method:'POST', body: JSON.stringify({ text }) });
-    $('#assistantMsgInput').value = '';
-    $('#assistantMsgInput').dispatchEvent(new Event('input'));
-    await refreshAssistantMessages();
-  } catch (e) { toast(e.message); }
-}
-$('#assistantSendBtn').addEventListener('click', sendAssistantText);
-$('#assistantMsgInput').addEventListener('input', (e) => {
-  const has = !!e.target.value.trim();
-  $('#assistantSendBtn').classList.toggle('hidden', !has);
-  $('#assistantTalkBtn').classList.toggle('hidden', has);
-});
-$('#assistantMsgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAssistantText(); });
-setupTalkButton($('#assistantTalkBtn'), () => currentAssistant, async (payload) => {
-  await api(`/api/assistants/${currentAssistant.id}/voice`, { method:'POST', body: JSON.stringify(payload) });
-  await refreshAssistantMessages();
-});
-$('#assistantRingBtn').addEventListener('click', async () => {
-  if (!currentAssistant) return;
-  const btn = $('#assistantRingBtn'), status = $('#assistantStatus');
-  btn.disabled = true;
-  try {
-    await api(`/api/assistants/${currentAssistant.id}/ring`, { method:'POST', body:'{}' });
-    status.textContent = `🔔 كنرن على ${currentAssistant.name}… غادي تجاوبك هنا قريب 💗`;
-    status.classList.remove('hidden');
-    vibrate([200, 100, 200]);
-    ringSound(true); setTimeout(stopRingSound, 2500);
-    await refreshAssistantMessages();
-  } catch (e) { toast(e.message); }
-  setTimeout(() => { btn.disabled = false; }, 15000);
-});
-
-
 // ---------- الملصقات 😊 ----------
 const STICKERS = ['❤️','💗','😂','🥰','😍','🌹','🎉','👍','👏','🙏','😴','🤔','🔥','⭐','🌙','☕','🍓','🦋','🐱','💐','🎂','🏆','💪','🤗'];
 async function sendSticker(context, sticker) {
@@ -1207,19 +898,11 @@ async function sendSticker(context, sticker) {
       const { message } = await api('/api/messages', { method:'POST',
         body: JSON.stringify({ toId: chatFriend.id, text: sticker, type: 'sticker' }) });
       appendMessage(message);
-    } else if (context === 'private') {
-      await privateApi('/api/private/messages', { method:'POST', body: JSON.stringify({ text: sticker, type: 'sticker' }) });
-      await refreshPrivateMessages();
     } else if (context === 'group') {
       if (!currentGroup) return toast('ختار مجموعة أولاً');
       await api(`/api/groups/${currentGroup.id}/messages`, { method:'POST',
         body: JSON.stringify({ text: sticker, type: 'sticker' }) });
       await refreshGroupMessages();
-    } else if (context === 'assistant') {
-      if (!currentAssistant) return;
-      await api(`/api/assistants/${currentAssistant.id}/messages`, { method:'POST',
-        body: JSON.stringify({ text: sticker, type: 'sticker' }) });
-      await refreshAssistantMessages();
     }
     speakText(sticker);
   } catch (e) { toast(e.message); }
@@ -1249,7 +932,7 @@ async function loadFavorites() {
     }
     box.innerHTML = favorites.map((f) => {
       const body = f.kind === 'voice' && f.audioUrl
-        ? `<audio controls preload="none" src="${f.audioUrl}?token=${encodeURIComponent(token)}&ptoken=${encodeURIComponent(privateToken)}"></audio>${f.text ? `<div>${esc(f.text)}</div>` : ''}`
+        ? `<audio controls preload="none" src="${f.audioUrl}?token=${encodeURIComponent(token)}"></audio>${f.text ? `<div>${esc(f.text)}</div>` : ''}`
         : f.kind === 'sticker'
           ? `<span class="msg-text" style="font-size:2.6rem">${esc(f.text)}</span>`
           : `<span class="msg-text">${esc(f.text)}</span>`;
@@ -1556,13 +1239,6 @@ async function sendPhoto(context, file) {
       if (!chatFriend) return toast('ختار صديق أولاً');
       const { message } = await api('/api/photo', { method:'POST', body: JSON.stringify({ toId: chatFriend.id, ...payload, viewOnce: !!window.viewOncePhoto }) });
       appendMessage(message);
-    } else if (context === 'private') {
-      await privateApi('/api/private/photo', { method:'POST', body: JSON.stringify(payload) });
-      await refreshPrivateMessages();
-    } else if (context === 'assistant') {
-      if (!currentAssistant) return;
-      await api(`/api/assistants/${currentAssistant.id}/photo`, { method:'POST', body: JSON.stringify(payload) });
-      await refreshAssistantMessages();
     } else if (context === 'group') {
       if (!currentGroup) return toast('ختار مجموعة أولاً');
       await api(`/api/groups/${currentGroup.id}/photo`, { method:'POST', body: JSON.stringify(payload) });
@@ -1571,8 +1247,7 @@ async function sendPhoto(context, file) {
     toast('تصيفطات الصورة 📷');
   } catch (e) { toast(e.message || 'الصورة ما تصيفطاتش'); }
 }
-[['#chatPhotoInput','chat'], ['#privatePhotoInput','private'],
- ['#assistantPhotoInput','assistant'], ['#groupPhotoInput','group']].forEach(([sel, ctx]) => {
+[['#chatPhotoInput','chat'], ['#groupPhotoInput','group']].forEach(([sel, ctx]) => {
   $(sel).addEventListener('change', (e) => { sendPhoto(ctx, e.target.files[0]); e.target.value = ''; });
 });
 
@@ -1595,8 +1270,6 @@ function wireSearch(inputSel, boxSel) {
   });
 }
 wireSearch('#chatSearchInput', '#messages');
-wireSearch('#privateSearchInput', '#privateMessages');
-wireSearch('#assistantSearchInput', '#assistantMessages');
 wireSearch('#groupSearchInput', '#groupMessages');
 
 // ---------- تثبيت المحادثة 📌 ----------
@@ -1617,8 +1290,6 @@ document.addEventListener('click', async (e) => {
   const { delkind, delid } = b.dataset;
   try {
     if (delkind === 'chat') { await api('/api/messages/' + delid, { method:'DELETE' }); if (chatFriend) openChat(chatFriend); }
-    else if (delkind === 'private') { await privateApi('/api/private/messages/' + delid, { method:'DELETE' }); refreshPrivateMessages(); }
-    else if (delkind === 'assistant') { await api('/api/assistants/messages/' + delid, { method:'DELETE' }); refreshAssistantMessages(); }
     else if (delkind === 'group') { await api('/api/groups/messages/' + delid, { method:'DELETE' }); refreshGroupMessages(); }
     toast('تحذفات الرسالة عند الجميع 🗑️');
   } catch (err) { toast(err.message); }
@@ -1633,22 +1304,17 @@ document.querySelectorAll('[data-schedule]').forEach((b) => b.addEventListener('
 document.querySelectorAll('[data-schedule-confirm]').forEach((b) => b.addEventListener('click', async () => {
   const context = b.dataset.scheduleConfirm;
   const at = $('#scheduleAt-' + context).value;
-  const inputs = { chat:'#msgInput', private:'#privateMsgInput', assistant:'#assistantMsgInput', group:'#groupMsgInput' };
+  const inputs = { chat:'#msgInput', group:'#groupMsgInput' };
   const text = $(inputs[context]).value.trim();
   if (!text) return toast('كتب الرسالة أولاً');
   if (!at) return toast('ختار الوقت أولاً');
   const sendAt = new Date(at).getTime();
   if (!sendAt || sendAt <= Date.now()) return toast('الوقت خاصو يكون في المستقبل');
   const target = context === 'chat' ? { targetType:'friend', targetId: chatFriend && chatFriend.id }
-    : context === 'private' ? { targetType:'private', targetId:'muse' }
-    : context === 'assistant' ? { targetType:'assistant', targetId: currentAssistant && currentAssistant.id }
     : { targetType:'group', targetId: currentGroup && currentGroup.id };
   if (!target.targetId) return toast('ختار المحادثة أولاً');
   try {
-    if (context === 'private')
-      await privateApi('/api/scheduled', { method:'POST', body: JSON.stringify({ ...target, text, sendAt }) });
-    else
-      await api('/api/scheduled', { method:'POST', body: JSON.stringify({ ...target, text, sendAt }) });
+    await api('/api/scheduled', { method:'POST', body: JSON.stringify({ ...target, text, sendAt }) });
     $(inputs[context]).value = '';
     $(inputs[context]).dispatchEvent(new Event('input'));
     $('#scheduleRow-' + context).classList.add('hidden');
@@ -1660,347 +1326,6 @@ document.querySelectorAll('[data-schedule-confirm]').forEach((b) => b.addEventLi
 
 
 
-// ---------- المنصات 🌐 جوجل/تيك توك/فيسبوك/إنستغرام ----------
-function openPlatformSearch(key, kind) {
-  const input = $('#platformSearch-' + key);
-  const q = input ? input.value.trim() : '';
-  const plat = window.PLATFORMS && window.PLATFORMS[key];
-  if (!plat) return;
-  if (!q) { guideSpeak(`كتبي شنو بغيتي تقلبي عليه في ${plat.name}`, true); if (input) input.focus(); return; }
-  const url = kind && plat[kind] ? plat[kind](q) : plat.search(q);
-  guideSpeak(`كنقلب على ${q} في ${plat.name}، غادي يتحل في ${plat.name}`, true);
-  window.open(url, '_blank', 'noopener');
-}
-document.querySelectorAll('[data-platform-search]').forEach((b) => b.addEventListener('click', () => openPlatformSearch(b.dataset.platformSearch)));
-document.querySelectorAll('[data-google-kind]').forEach((b) => b.addEventListener('click', () => openPlatformSearch('google', b.dataset.googleKind)));
-['google','youtube','tiktok','facebook','instagram'].forEach((key) => {
-  const input = $('#platformSearch-' + key);
-  if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') openPlatformSearch(key); });
-});
-document.querySelectorAll('[data-platform-videos]').forEach((b) => b.addEventListener('click', () => {
-  guideSpeak('الفيديوهات', true);
-  showTab('videos', true);
-}));
-
-// فيديو برابط 🔗: غير تضمينات رسمية من الخادم، تحقق إضافي من المضيف
-const EMBED_PREFIXES = ['https://www.youtube-nocookie.com/embed/','https://www.tiktok.com/embed/v2/',
-  'https://www.instagram.com/reel/','https://www.facebook.com/plugins/video.php?'];
-function embedHtml(v) {
-  const e = v && v.embed;
-  if (!e || !EMBED_PREFIXES.some((pre) => String(e.embedUrl || '').startsWith(pre))) return '';
-  return `<iframe class="embed-frame embed-${esc(e.provider)}" src="${esc(e.embedUrl)}" title="فيديو" loading="lazy"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-    allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-}
-function videoMediaHtml(v, cls = '') {
-  return v.embed ? embedHtml(v)
-    : `<video class="${cls}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>`;
-}
-function embedSourceBtn(v) {
-  return v.embed ? `<a class="embed-source" href="${esc(v.embed.sourceUrl)}" target="_blank" rel="noopener"
-    aria-label="المصدر، كيتحل برا التطبيق" title="المصدر ↗" data-speak="المصدر">↗️</a>` : '';
-}
-
-async function loadPlatformVideos(key, areaId) {
-  const area = areaId ? $('#' + areaId) : $('#platformVideos-' + key);
-  if (!area) return;
-  try {
-    const { videos } = await api((window.guestMode ? '/api/guest/videos?page=' : '/api/videos?page=') + key);
-    area.innerHTML = videos.length ? videos.slice(0, 10).map((v) => `
-      <article class="reel" data-vid="${v.id}">
-        ${videoMediaHtml(v)}
-        <div class="reel-info">
-          <div class="friend-row" style="border:none;padding:0">${avatarHtml(v.user)}
-            <div class="friend-info"><div>${esc(v.user.name)}</div></div></div>
-          ${v.likedBy && v.likedBy.length ? `<p class="note">❤️ عجبات ${v.likedBy.map(esc).join('، ')}</p>` : ''}
-          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان" data-speak="اسمع العنوان">🔊</button></p>` : ''}
-          <p class="note">قلّبي لفوق للفيديو اللي بعدو · اضغطي على الفيديو للصوت 🔊</p>
-        </div>
-        <div class="reel-actions">
-          <button data-pvlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}" title="إعجاب" data-speak="إعجاب">❤️<br>${v.likes}</button>
-          <button data-pvcomment="${v.id}" title="تعليقات" data-speak="تعليقات">💬<br>${v.comments}</button>
-          <button data-pvshare="${v.id}" data-caption="${esc(v.caption || '')}" title="مشاركة" data-speak="مشاركة">↗️</button>
-          <button data-pvsave="${v.id}" title="حفظ" data-speak="حفظ">🔖</button>${embedSourceBtn(v)}
-        </div>
-      </article>`).join('')
-      : '<p class="note" style="color:#fff;padding:16px">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من صفحة تيك توك 🎬</p>';
-    area.querySelectorAll('video').forEach((vid) => vid.addEventListener('click', () => {
-      if (vid.muted) { vid.muted = false; vid.play().catch(() => {}); toast('🔊 الصوت خدام'); }
-      else if (vid.paused) vid.play().catch(() => {}); else vid.pause();
-    }));
-    // تشغيل تلقائي للريل اللي باين
-    const obs = new IntersectionObserver((entries) => {
-      for (const en of entries) {
-        const vid = en.target.querySelector('video'); if (!vid) continue;
-        if (en.isIntersecting && en.intersectionRatio > 0.6) vid.play().catch(() => {}); else vid.pause();
-      }
-    }, { root: area, threshold: [0.6] });
-    area.querySelectorAll('.reel').forEach((r) => obs.observe(r));
-    area.querySelectorAll('[data-pvlike]').forEach((b) => b.addEventListener('click', async () => {
-      try { const { video } = await api(`/api/videos/${b.dataset.pvlike}/like`, { method:'POST', body:'{}' });
-        b.innerHTML = `❤️<br>${video.likes}`; b.classList.toggle('liked', video.likedByMe);
-        if (video.likedByMe) speakText('❤️'); } catch (e) { toast(e.message); }
-    }));
-    area.querySelectorAll('[data-pvsave]').forEach((b) => b.addEventListener('click', async () => {
-      try { await api(`/api/videos/${b.dataset.pvsave}/save`, { method:'POST', body:'{}' }); toast('🔖 تحفظ في المفضلة'); } catch (e) { toast(e.message); }
-    }));
-    area.querySelectorAll('[data-pvshare]').forEach((b) => b.addEventListener('click', async () => {
-      const text = `شوف هاد الفيديو في تطبيق تواصل وفاء 🎬 ${b.dataset.caption}\n${location.origin}`;
-      if (navigator.share) navigator.share({ title:'تواصل وفاء', text }).catch(() => {});
-      else { await navigator.clipboard.writeText(text).catch(() => {}); toast('تنسخ الرابط 📋'); }
-    }));
-    area.querySelectorAll('[data-pvcomment]').forEach((b) => b.addEventListener('click', () => showPage(2)));
-  } catch (e) { area.innerHTML = '<p class="note" style="color:#fff;padding:16px">ما قدرناش نجيبو الفيديوهات دابا.</p>'; }
-}
-function showPlatform(key, silent = false) {
-  currentPlatform = key;
-  document.querySelectorAll('.platform-screen').forEach((el) => el.classList.toggle('hidden', el.id !== 'platform-' + key));
-  document.querySelectorAll('[data-platform-tab]').forEach((b) => b.classList.toggle('active', b.dataset.platformTab === key));
-  const plat = window.PLATFORMS[key];
-  if (!silent && plat) guideSpeak(key === 'google' ? 'خانة جوجل: البحث' : `خانة ${plat.name}: الفيديوهات`, true);
-  if (key !== 'google') { loadPlatformVideos(key); if (window.loadPagePosts) loadPagePosts(key); }
-}
-document.querySelectorAll('[data-platform-tab]').forEach((b) => b.addEventListener('click', () => showPlatform(b.dataset.platformTab)));
-document.querySelectorAll('[data-platform-tile]').forEach((b) => b.addEventListener('click', () => {
-  const key = b.dataset.platformTile;
-  showTab('platforms', true);
-  showPlatform(key);
-  if (key === 'google') { const input = $('#platformSearch-google'); if (input) setTimeout(() => input.focus(), 350); }
-}));
-
-// ---------- الفيديوهات 🎬 (ريلز) ----------
-let videosCache = [], videoObserver = null;
-let videoQuery = '', videoSource = 'all';
-const VIDEO_SOURCES = {
-  youtube: { name:'يوتيوب', icon:'youtube', url:(q) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) },
-  tiktok: { name:'تيك توك', icon:'tiktok', url:(q) => 'https://www.tiktok.com/search?q=' + encodeURIComponent(q) },
-  instagram: { name:'إنستغرام', icon:'instagram', url:(q) => 'https://www.instagram.com/explore/search/keyword/?q=' + encodeURIComponent(q) },
-  facebook: { name:'فيسبوك', icon:'facebook', url:(q) => 'https://www.facebook.com/search/videos/?q=' + encodeURIComponent(q) },
-};
-function renderExternalVideoResults() {
-  const box = $('#videoExternalResults');
-  if (!videoQuery || videoSource === 'app') { box.innerHTML = ''; return; }
-  const keys = videoSource === 'all' ? Object.keys(VIDEO_SOURCES) : [videoSource];
-  box.innerHTML = keys.map((k) => {
-    const src = VIDEO_SOURCES[k];
-    return `<div class="external-video-card"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-${src.icon}"></use></svg>
-      <div class="fav-body"><b>${src.name}</b>
-      <div class="bubble" style="max-width:100%"><span class="msg-text">«${esc(videoQuery)}»</span><button class="speak-btn" title="اسمع" data-speak="اسمع">🔊</button></div></div>
-      <a class="btn primary small icon-action" href="${src.url(videoQuery)}" target="_blank" rel="noopener" aria-label="بحث ${src.name}، كيتحل في ${src.name}" title="كيتحل في ${src.name} ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a></div>`;
-  }).join('');
-}
-async function runVideoSearch() {
-  videoQuery = $('#videoSearchInput').value.trim();
-  guideSpeak(videoQuery ? `كنقلب على ${videoQuery}` : 'الفيديوهات', true);
-  renderExternalVideoResults();
-  await loadVideos();
-}
-$('#videoSearchBtn').addEventListener('click', runVideoSearch);
-$('#videoSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runVideoSearch(); });
-document.querySelectorAll('#videoSourceTabs button').forEach((b) => b.addEventListener('click', () => {
-  videoSource = b.dataset.vsource;
-  document.querySelectorAll('#videoSourceTabs button').forEach((x) => x.classList.toggle('active', x === b));
-  guideSpeak(b.textContent.trim(), true);
-  renderExternalVideoResults();
-  loadVideos();
-}));
-async function loadVideos() {
-  try {
-    const { videos } = await api((window.guestMode ? '/api/guest/videos?page=tiktok' : '/api/videos?page=tiktok') + (videoQuery ? '&q=' + encodeURIComponent(videoQuery) : ''));
-    videosCache = videos;
-    const feed = $('#videoFeed');
-    feed.innerHTML = videos.length ? videos.map((v) => `
-      <article class="reel" data-vid="${v.id}">
-        ${videoMediaHtml(v, 'vfilter-' + (v.filter || 'none'))}
-        <div class="reel-info">
-          <div class="friend-row" style="border:none;padding:0">
-            ${avatarHtml(v.user)}
-            <div class="friend-info"><div>${esc(v.user.name)}</div>
-            <div class="offline">${new Date(v.createdAt).toLocaleString('ar-MA')}</div></div>
-          </div>
-          ${v.likedBy && v.likedBy.length ? `<p class="note">❤️ عجبات ${v.likedBy.map(esc).join('، ')}</p>` : ''}
-          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان" data-speak="اسمع العنوان">🔊</button></p>` : ''}
-          <div class="reel-actions">
-            <button data-vlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}">❤️ ${v.likes}</button>
-            <button data-vcomments="${v.id}">💬 ${v.comments}</button>
-            <button data-vshare="${v.id}" aria-label="بارطاجي" title="بارطاجي" data-speak="بارطاجي">↗️</button>
-            <button data-vsave="${v.id}" aria-label="حفظ" title="حفظ" data-speak="حفظ">🔖</button>${embedSourceBtn(v)}
-            <button data-vreact="${v.id}" aria-label="تفاعل" title="تفاعل" data-speak="تفاعل">😂</button>
-            ${me && v.user.id !== me.id ? `<button data-vfollow="${v.user.id}" aria-label="تبعي" title="تبعي" data-speak="تبعي">${v.following ? '✅' : '➕'}</button>
-            <button data-vprofile="${v.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button>` : ''}
-            ${me && v.user.id === me.id ? `<button data-vdel="${v.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button>` : ''}
-          </div>
-          <div class="reel-comments hidden" id="vcomments-${v.id}"></div>
-        </div>
-      </article>`).join('')
-      : `<div class="card"><p class="note">${videoQuery ? 'ما تلقى حتى فيديو في التطبيق بهاد الكلمة. جرّبي تفتحي البحث في يوتيوب ولا تيك توك من الفوق 🔍' : 'ما كاين حتى فيديو دابا. نشري أول فيديو 🎬'}</p></div>`;
-    feed.querySelectorAll('video').forEach((vid) => {
-      vid.addEventListener('click', () => {
-        if (vid.muted) { vid.muted = false; vid.play().catch(() => {}); toast('🔊 الصوت خدام'); }
-        else if (vid.paused) vid.play().catch(() => {});
-        else vid.pause();
-      });
-    });
-    if (videoObserver) videoObserver.disconnect();
-    videoObserver = new IntersectionObserver((entries) => {
-      for (const en of entries) {
-        const vid = en.target.querySelector('video');
-        if (!vid) continue;
-        if (en.isIntersecting && en.intersectionRatio > 0.55) {
-          const v = videosCache.find((x) => x.id === en.target.dataset.vid);
-          if (v && en.target.dataset.announced !== '1') {
-            en.target.dataset.announced = '1';
-            guideSpeak(`فيديو من ${v.user.name}${v.likedBy && v.likedBy.length ? '، عجبات ' + v.likedBy.join(' و') : ''}${v.caption ? '. ' + v.caption : ''}`, true);
-          }
-          vid.play().catch(() => {});
-        } else vid.pause();
-      }
-    }, { root: feed, threshold: [0.55] });
-    feed.querySelectorAll('.reel').forEach((r) => videoObserver.observe(r));
-    feed.querySelectorAll('[data-vlike]').forEach((b) => b.addEventListener('click', async () => {
-      try {
-        const { video } = await api(`/api/videos/${b.dataset.vlike}/like`, { method:'POST', body:'{}' });
-        b.textContent = `❤️ ${video.likes}`;
-        b.classList.toggle('liked', video.likedByMe);
-        if (video.likedByMe) speakText('❤️');
-      } catch (e) { toast(e.message); }
-    }));
-    feed.querySelectorAll('[data-vdel]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('تحذفي هاد الفيديو؟')) return;
-      try {
-        await api('/api/videos/' + b.dataset.vdel, { method:'DELETE' });
-        toast('تحذف الفيديو 🗑️'); loadVideos();
-      } catch (e) { toast(e.message); }
-    }));
-    feed.querySelectorAll('[data-vshare]').forEach((b) => b.addEventListener('click', async () => {
-      const v = videosCache.find((x) => x.id === b.dataset.vshare);
-      const text = `شوف هاد الفيديو في تطبيق تواصل وفاء 🎬 ${v ? v.caption : ''}\n${v && v.embed ? v.embed.sourceUrl : location.origin}`;
-      if (navigator.share) navigator.share({ title:'تواصل وفاء', text }).catch(() => {});
-      else { await navigator.clipboard.writeText(text).catch(() => {}); toast('تنسخ الرابط 📋'); }
-    }));
-    feed.querySelectorAll('[data-vcomments]').forEach((b) => b.addEventListener('click', () => toggleVideoComments(b.dataset.vcomments)));
-  } catch (e) { toast(e.message); }
-}
-async function toggleVideoComments(vid) {
-  const box = $('#vcomments-' + vid);
-  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
-  try {
-    const { comments } = await api(window.guestMode ? `/api/guest/videos/${vid}/comments` : `/api/videos/${vid}/comments`);
-    box.innerHTML = comments.map((c) => `
-      <div class="fav-row">${avatarHtml(c.user, false, 'avatar-sm')}<div class="fav-body">
-        <b>${esc(c.user.name)}</b>
-        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn" title="اسمع التعليق" data-speak="اسمع التعليق">🔊</button></span>
-      </div></div>`).join('') || '<p class="note">ما كاين حتى تعليق، كوني الأولى 💬</p>';
-    box.insertAdjacentHTML('beforeend', `
-      <div class="reel-comment-add">
-        <input type="text" maxlength="500" placeholder="كتب تعليق..." id="vcomment-input-${vid}">
-        <button class="btn primary small icon-only" id="vcomment-send-${vid}" aria-label="صيفط" title="صيفط" data-speak="صيفط">➤</button>
-      </div>`);
-    box.classList.remove('hidden');
-    guideSpeak('التعليقات', true);
-    $('#vcomment-send-' + vid).addEventListener('click', async () => {
-      const input = $('#vcomment-input-' + vid);
-      const text = input.value.trim();
-      if (!text) return;
-      try {
-        await api(`/api/videos/${vid}/comments`, { method:'POST', body: JSON.stringify({ text }) });
-        box.classList.add('hidden'); toggleVideoComments(vid); loadVideosSoon();
-      } catch (e) { toast(e.message); }
-    });
-  } catch (e) { toast(e.message); }
-}
-let loadVideosTimer = null;
-function loadVideosSoon() { clearTimeout(loadVideosTimer); loadVideosTimer = setTimeout(loadVideos, 800); }
-$('#videoUploadInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; e.target.value = '';
-  if (!file) return;
-  if (file.size > 25 * 1024 * 1024) return toast('الفيديو كبير بزاف، أقصى حد 25 ميغا');
-  toast('كنصيفط الفيديو… 🎬');
-  try {
-    const duration = await new Promise((resolve) => {
-      const vid = document.createElement('video');
-      vid.preload = 'metadata';
-      vid.onloadedmetadata = () => { URL.revokeObjectURL(vid.src); resolve(vid.duration || null); };
-      vid.onerror = () => resolve(null);
-      vid.src = URL.createObjectURL(file);
-    });
-    if (duration && duration > 185) return toast('الفيديو طويل بزاف، أقصى حد 3 دقائق');
-    await api('/api/videos', { method:'POST', body: JSON.stringify({
-      videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4',
-      duration, page:'tiktok', caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none', visibility: ($('#videoVisibility') || {}).value || 'friends' }) });
-    $('#videoCaptionInput').value = '';
-    toast('تنشر الفيديو 🎬'); guideSpeak('تنشر الفيديو ديالك', true);
-    loadVideos();
-  } catch (err) { toast(err.message || 'الفيديو ما تصيفطش'); }
-});
-
-async function uploadPageVideo(file, page) {
-  if (!file) return;
-  if (file.size > 25 * 1024 * 1024) return toast('الفيديو كبير بزاف، أقصى حد 25 ميغا');
-  toast('كنصيفط الفيديو… 🎬');
-  try {
-    const visEl = page === 'facebook' ? $('#fbVideoVisibility')
-      : document.querySelector(`[data-page-visibility="${page}"]`);
-    await api('/api/videos', { method:'POST', body: JSON.stringify({
-      videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4', page, caption: '',
-      visibility: (visEl || {}).value || 'friends' }) });
-    toast('تنشر الفيديو في الصفحة 🎬'); guideSpeak('تنشر الفيديو ديالك في الصفحة', true);
-    if (page === 'facebook') loadPlatformVideos('facebook', 'fbReels');
-    else loadPlatformVideos(page);
-  } catch (err) { toast(err.message || 'الفيديو ما تصيفطش'); }
-}
-document.querySelectorAll('[data-page-video]').forEach((inp) => inp.addEventListener('change', (e) => {
-  const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, inp.dataset.pageVideo);
-}));
-const fbVideoUploadInput = $('#fbVideoUploadInput');
-if (fbVideoUploadInput) fbVideoUploadInput.addEventListener('change', (e) => {
-  const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, 'facebook');
-});
-
-
-// ---------- لصقي رابط فيديو 🔗 يخدم داخل التطبيق ----------
-let linkVideoPage = 'tiktok';
-document.querySelectorAll('[data-link-video]').forEach((b) => b.addEventListener('click', () => {
-  if (window.guestMode) return;
-  linkVideoPage = b.dataset.linkVideo;
-  const visEl = linkVideoPage === 'facebook' ? $('#fbVideoVisibility')
-    : document.querySelector(`[data-page-visibility="${linkVideoPage}"]`);
-  if (visEl) $('#linkVideoVisibility').value = visEl.value;
-  $('#linkVideoBox').classList.remove('hidden');
-  guideSpeak('لصقي رابط الفيديو', true);
-  setTimeout(() => $('#linkVideoUrl').focus(), 60);
-}));
-$('#linkVideoClose').addEventListener('click', () => $('#linkVideoBox').classList.add('hidden'));
-$('#linkVideoSend').addEventListener('click', async () => {
-  const url = $('#linkVideoUrl').value.trim();
-  if (!url) return toast('لصقي الرابط أولا 🔗');
-  try {
-    await api('/api/videos/link', { method:'POST', body: JSON.stringify({
-      url, page: linkVideoPage, caption: $('#linkVideoCaption').value.trim(),
-      visibility: $('#linkVideoVisibility').value }) });
-    $('#linkVideoUrl').value = ''; $('#linkVideoCaption').value = '';
-    $('#linkVideoBox').classList.add('hidden');
-    toast('تنشر الفيديو داخل التطبيق 🔗🎬'); guideSpeak('تنشر الفيديو وغادي يخدم داخل التطبيق', true);
-    if (linkVideoPage === 'facebook') loadPlatformVideos('facebook', 'fbReels');
-    else if (linkVideoPage === 'tiktok') { loadVideos(); loadPlatformVideos('tiktok'); }
-    else loadPlatformVideos(linkVideoPage);
-  } catch (err) { toast(err.message || 'الرابط ما خدمش'); }
-});
-
-// ---------- تصفح كضيف 👀 ----------
-window.guestMode = false;
-const guestBtn = $('#guestBtn');
-if (guestBtn) guestBtn.addEventListener('click', () => {
-  window.guestMode = true;
-  document.body.classList.add('guest');
-  $('#onboarding').classList.add('hidden');
-  $('#mainUi').classList.remove('hidden');
-  guideSpeak('مرحبا بيك كضيف، كتشوف غير المنشورات والفيديوهات العامة', true);
-  showPage(1, true);
-  if (window.loadPosts) loadPosts();
-});
-
-
 // ---------- اختيارات الرسالة بالضغط المطول 👆 + رجوع المحادثة ----------
 $('#chatBackBtn').addEventListener('click', () => {
   exitChatFull();
@@ -2008,7 +1333,7 @@ $('#chatBackBtn').addEventListener('click', () => {
   guideSpeak('المحادثات', true);
 });
 const MSG_KIND_ATTR = [['chat','data-mid'],['group','data-gmid'],
-  ['private','data-pmid'],['assistant','data-amid']];
+  ];
 function bubbleInfo(bubble) {
   for (const [kind, attr] of MSG_KIND_ATTR)
     if (bubble.hasAttribute(attr)) {
@@ -2034,16 +1359,13 @@ function bubbleInfo(bubble) {
 const msgApi = (info, action, body) => {
   const path = { chat:`/api/messages/${info.id}/${action}`,
     group:`/api/groups/messages/${info.id}/${action}`,
-    private:`/api/private/messages/${info.id}/${action}`,
-    assistant:`/api/assistants/messages/${info.id}/${action}` }[info.kind];
+    }[info.kind];
   const opts = { method:'POST', body: JSON.stringify(body || {}) };
-  return info.kind === 'private' ? privateApi(path, opts) : api(path, opts);
+  return api(path, opts);
 };
 function refreshMsgContext(kind) {
   if (kind === 'chat' && chatFriend) openChat(chatFriend);
   else if (kind === 'group') refreshGroupMessages();
-  else if (kind === 'private') refreshPrivateMessages();
-  else if (kind === 'assistant') refreshAssistantMessages();
 }
 let msgMenuEl = null, msgMenuInfo = null, voiceChangeState = null;
 function closeMsgMenu() {
@@ -2092,8 +1414,7 @@ function openMsgMenu(info) {
       qb.textContent = `↩️ كتردي على: ${info.text || 'رسالة'}`;
       qb.classList.remove('hidden'); $('#msgInput').focus();
     } else {
-      const input = { group:'#groupMsgInput', private:'#privateMsgInput',
-        assistant:'#assistantMsgInput' }[info.kind];
+      const input = { group:'#groupMsgInput' }[info.kind];
       const el = $(input);
       el.value = `↩️ «${(info.text || 'مقطع صوتي').slice(0, 60)}» `;
       el.focus(); el.dispatchEvent(new Event('input'));
@@ -2106,7 +1427,6 @@ function openMsgMenu(info) {
         body: JSON.stringify({ reaction:'❤️' }) });
       done('تفاعلتي ❤️'); } });
   opts.push({ icon:'➡️', label:'تحويل', run: async () => {
-    if (info.kind === 'private' && !confirm('هادي من محادثتك الخاصة، متأكدة تحوّليها لصديق؟')) return;
     const names = state.friends.map((f, i) => `${i + 1}. ${f.user.name}`).join('\n');
     const pick = prompt(`لمن بغيتي تحوّلي الرسالة؟\n${names}\nكتبي الرقم:`);
     const target = state.friends[Number(pick) - 1]?.user;
@@ -2155,10 +1475,8 @@ function openMsgMenu(info) {
   if (info.mine && age <= 48 * 3600e3)
     opts.push({ icon:'🗑️', label:'حذف لدى الجميع', danger:true, run: async () => {
       if (!confirm('تحذفي هاد الرسالة عند الجميع؟')) return closeMsgMenu();
-      const path = { chat:'/api/messages/', group:'/api/groups/messages/',
-        private:'/api/private/messages/', assistant:'/api/assistants/messages/' }[info.kind] + info.id;
-      if (info.kind === 'private') await privateApi(path, { method:'DELETE' });
-      else await api(path, { method:'DELETE' });
+      const path = { chat:'/api/messages/', group:'/api/groups/messages/' }[info.kind] + info.id;
+      await api(path, { method:'DELETE' });
       done('تحذفات الرسالة عند الجميع 🗑️'); } });
   opts.push({ icon:'🗑️', label:'حذف لديّ', danger:true, run: async () => {
     if (!confirm('تحذفي هاد الرسالة غير عندك؟')) return closeMsgMenu();
@@ -2269,11 +1587,11 @@ new MutationObserver(() => {
 async function markConversation(kind, targetId, name, read) {
   const path = '/api/conversations/' + (read ? 'read' : 'unread');
   const opts = { method:'POST', body: JSON.stringify({ kind, targetId }) };
-  const r = kind === 'private' ? await privateApi(path, opts) : await api(path, opts);
+  const r = await api(path, opts);
   if (read) markedUnread.delete(convKey(kind, targetId));
   else markedUnread.add(convKey(kind, targetId));
   if (r.badges) renderBadges(r.badges, false);
-  renderAll(); loadGroups(); renderAssistants();
+  renderAll(); loadGroups();
   const msg = read ? `تعلمات محادثة ${name} كمقروءة ✅` : `تعلمات محادثة ${name} كغير مقروءة 🔴`;
   toast(msg); guideSpeak(msg, true);
 }
@@ -2372,60 +1690,17 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v37';
+const APP_VERSION = 'wafaa-v38';
 const CHANGELOG = [
-  { version:'wafaa-v37', title:'الجديد ✨', items:[
+  { version:'wafaa-v38', title:'الجديد ✨', items:[
+    'ولّى التطبيق غير بوجه واتساب 💬: المحادثات والمجموعات والحالات والمكالمات والأصدقاء والكود، والإعدادات ⚙️',
+    'حيّدنا صفحات فيسبوك وإنستغرام ويوتيوب وجوجل وتيك توك، وحيّدنا المساعدين والمحادثة الخاصة، كيف ما طلبتي',
+    'محادثاتك مع أصدقائك وحسابك بقاو كيف ما هما، ما تحذف والو منهم 🔒',
+  ]},
+  { version:'wafaa-v37', title:'قبل', items:[
     'حيّدنا كلمة السر 🔑: الدخول ولى بالاسم فقط كيف ما كان في الأول، كل واحد يدخل باسمو ويستعمل التطبيق كيف ما بغا',
     'إلا دخل شي واحد بنفس الاسم من جهاز آخر، كيتصايب ليه حساب جديد خاوي وما كيشوفش محادثاتك ولا أصدقاءك 🔒',
-    'المحادثة الخاصة بقات بالكود الخاص 🔒، والواجهة الجديدة بقات كيف ما هي ✨',
-    'صورة كل واحد ولات باينة وكبيرة في الأصدقاء والمحادثات والمجموعات والمنشورات 📷، واللي ما عندوش صورة عندو حرف بلون مميز باش تفرّقي بين نفس الأسماء',
-  ]},
-  { version:'wafaa-v34', title:'قبل', items:[
-    'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
-    'المحادثة ملء الشاشة بفقاعات واضحة، وفيسبوك وتيك توك بشكل الريلز، وكل صفحة بلونها',
-  ]},
-  { version:'wafaa-v33', title:'قبل', items:[
-    'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
-  ]},
-  { version:'wafaa-v32', title:'قبل', items:[
-    'حيّدنا الكتابة اللي كانت تحت الرسائل، وخلفية الرسائل ولات كتعمّر الشاشة كاملة 📱',
-  ]},
-  { version:'wafaa-v31', title:'قبل', items:[
-    'ملي تصيفطي رسالة لـ Muse ولا للمساعدين، كيبان ليك مباشرة «كيكتب…» حتى يوصل الجواب، والجواب ولا أسرع ⚡',
-  ]},
-  { version:'wafaa-v30', title:'قبل', items:[
-    'اضغطي مطولاً على أي محادثة في اللائحة وعلميها مقروءة ✅ ولا غير مقروءة 🔴، والبادجة الحمراء كتبدل',
-    'زر ميكروفون كبير 🎙️ الفوق ديما باين: اضغطي وهضري، بحال «ذهبي»، «خط كبير»، «محادثة مع…»، «المفضلة»، «الصلاة»',
-    'رسائلك بلون ورسائل صديقتك بلون آخر 💬، وفي المجموعات كل واحد بلونو، وتقدري تختاري الألوان في التخصيص',
-  ]},
-  { version:'wafaa-v29', title:'قبل', items:[
-    'اضغطي مطولاً على أي رسالة ولا مقطع صوتي وغادي يطلعو ليك الاختيارات: حذف لدى الجميع، حذف لديّ، تغيير الصوت 🎙️، رد، تحويل، مفضلة، نسخ، تثبيت ومعلومات',
-    'تقدري تعدلي رسالتك المكتوبة ✏️ في ربع ساعة، وتبدلي صوت مقطعك وتسمعيه قبل ما يتأكد',
-    'المحادثة ولات بملء الشاشة 📱: غير المحادثة بوحدها، وسهم الرجوع كيرجعك للصفحات',
-    'ثيمات ألوان جديدة في الإعدادات 🎨: ذهبي ✨، فضي 🩶، ألوان مختلطة 🌈 وغيرهم، ولا خلي ألوان الصفحات كيف ما هي',
-    'قسم التخصيص 🎨: أنواع خط عربية، حجم ولون الخط، وخلفيات متدرجة، وكلشي كيتحفظ عندك',
-  ]},
-  { version:'wafaa-v28', title:'قبل', items:[
-    'علامات واتساب ✓✓: ✓ تصيفطات، ✓✓ وصلات، ✓✓ زرقاء تقرأت',
-    'كيبان واش الشخص متصل الآن 🟢 ولا غير متصل مع آخر ظهور',
-    'بادجات حمراء 🔴 فوق الأيقونات فيها عدد الجديد، وكتمسح ملي كتفتحي الصفحة ولا كتقراي المحادثة',
-    'في الإعدادات تقدري تطفي علامات القراءة الزرقاء من الخصوصية 🛡️',
-  ]},
-  { version:'wafaa-v27', title:'قبل', items:[
-    'زر «تسجيل الدخول» 🔑 ولى مكتوب واضح وكبير في صفحة البداية',
-    'إنشاء حساب وتصفح كضيف 👀 مكتوبين واضحين حتى هما',
-  ]},
-  { version:'wafaa-v26', title:'قبل', items:[
-    'زر التحديث 🔄 الفوق وفي الإعدادات: اضغطي عليه ويطلع ليك الجديد',
-    'إلا كان تحديث جديد، غادي يبان ليك «كاين جديد 🔄» واضغطي عليه باش يتحدث التطبيق',
-    'التحديث ما كيمسحش الحساب ولا المحادثات، غير كيبدل ملفات التطبيق',
-  ]},
-  { version:'wafaa-v25', title:'قبل', items:[
-    'لصقي رابط فيديو 🔗 من يوتيوب ولا تيك توك ولا إنستغرام ولا فيسبوك ويخدم داخل التطبيق',
-  ]},
-  { version:'wafaa-v24', title:'قبل', items:[
-    'الأوامر الصوتية 🎙️، مواقيت الصلاة والأذكار 📿، راديو المغرب 📻، خانة الأطفال 🧒، استطلاعات الرأي 📊 وفلاتر الفيديو',
-    'كل صفحة بالأيقونات ديالها مرتبين وباللون ديالها',
+    'صورة كل واحد ولات باينة وكبيرة في الأصدقاء والمحادثات والمجموعات 📷، واللي ما عندوش صورة عندو حرف بلون مميز باش تفرّقي بين نفس الأسماء',
   ]},
 ];
 window.APP_VERSION = APP_VERSION; window.CHANGELOG = CHANGELOG;
@@ -2527,7 +1802,7 @@ try {
     setTimeout(() => {
       toast('تحدث التطبيق 🎉 هادا هو الجديد ✨');
       showWhatsNew(true);
-      if (!$('#mainUi').classList.contains('hidden')) showPage(7, true);
+      if (!$('#mainUi').classList.contains('hidden')) showPage(1, true);
     }, 800);
   }
 } catch {}
@@ -2554,10 +1829,7 @@ async function enterApp() {
   $('#qrImg').src = qr;
   const prefill = new URLSearchParams(location.search).get('code');
   if (prefill) { $('#friendCodeInput').value = prefill.toUpperCase(); showTab('code'); }
-  privateUiState();
-  renderAssistants();
   loadStatuses(); loadFavorites(); renderAvatarPicker(); loadGroups();
-  if (privateToken) refreshPrivateMessages();
   connectWs();
 }
 (async () => {
@@ -2568,7 +1840,7 @@ async function enterApp() {
     catch { token = ''; localStorage.removeItem('wafaa_token'); }
   }
   $('#onboarding').classList.remove('hidden');
-  welcomePending = 'مرحبا بيك. كتب الاسم ديالك واضغط على تسجيل الدخول، ولا تصفح كضيف';
+  welcomePending = 'مرحبا بيك. كتب الاسم ديالك واضغط على تسجيل الدخول';
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
     guideSpeak(welcomePending); welcomePending = '';
   }
@@ -2592,16 +1864,10 @@ document.addEventListener('click', (e) => {
 document.querySelectorAll('.icon-only-title').forEach((el) =>
   el.addEventListener('click', () => speakText(el.dataset.speak || el.title)));
 
-// ---------- اقتراحات وفاء: أوامر صوتية، صلاة وأذكار، فلاتر ----------
+// ---------- أوامر صوتية 🎙️ ----------
 (function extrasV24() {
   // 1) أوامر صوتية 🎙️
   const COMMANDS = [
-    [/محادثتي الخاصة|ميوز/, () => { if (privateToken) openPrivateChat();
-      else { showPage(7, true); toast('🔒 دخلي الكود السري في الإعدادات'); guideSpeak('دخلي الكود السري في الإعدادات', true); } }],
-    [/المعلمة/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'teacher'))],
-    [/الحكواتية|قصة/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'story'))],
-    [/المترجمة|ترجم/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'translator'))],
-    [/الشيف|وصفة|طبخ/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'chef'))],
     [/خط (كبير بزاف|كبير|صغير|عادي)/, (t) => {
       const size = t.includes('بزاف') ? 'huge' : t.includes('كبير') ? 'big'
         : t.includes('صغير') ? 'small' : 'normal';
@@ -2637,20 +1903,11 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
     [/أخضر/, () => setColorTheme('green')],
     [/رجوع|رجعني/, () => { exitChatFull(); showPage(0); }],
     [/واتساب|المحادثات|الأصدقاء/, () => showPage(0)],
-    [/فيسبوك/, () => showPage(1)],
-    [/تيك ?توك|الفيديوهات|الريلز/, () => showPage(2)],
-    [/انستغرام|إنستغرام/, () => showPage(3)],
-    [/يوتيوب/, () => showPage(4)],
-    [/جوجل|البحث/, () => showPage(5)],
-    [/المساعدون|المساعدين/, () => showPage(6)],
-    [/الإعدادات|الاعدادات/, () => showPage(7)],
-    [/المفضلة/, () => { showPage(1, true); setTimeout(() => shortcutScroll('favoritesList'), 80); guideSpeak('المفضلة', true); }],
-    [/الحالات|الستوري/, () => { showPage(1, true); setTimeout(() => shortcutScroll('statusStrip'), 80); guideSpeak('الحالات', true); }],
-    [/الصلاة|الأذكار|الاذكار/, () => { showPage(6, true); setTimeout(() => shortcutScroll('prayerCard'), 80); guideSpeak('مواقيت الصلاة والأذكار', true); }],
-    [/الراديو|الإذاعة/, () => { showPage(6, true); setTimeout(() => shortcutScroll('radioCard'), 80); guideSpeak('راديو المغرب', true); }],
-    [/الأطفال|الاطفال|كتاب الطفل/, () => { showPage(6, true); setTimeout(() => shortcutScroll('kidsCard'), 80); guideSpeak('الأطفال', true); }],
+    [/الإعدادات|الاعدادات/, () => showPage(1)],
+    [/المفضلة/, () => { showPage(0, true); setTimeout(() => shortcutScroll('favoritesList'), 80); guideSpeak('المفضلة', true); }],
+    [/الحالات|الستوري/, () => { showPage(0, true); setTimeout(() => shortcutScroll('statusStrip'), 80); guideSpeak('الحالات', true); }],
     [/الإشعارات|الاشعارات/, () => $('#notifBtn').click()],
-    [/التحديث|الجديد|حدث/, () => { showPage(7, true); setTimeout(() => checkForUpdate(true), 80); }],
+    [/التحديث|الجديد|حدث/, () => { showPage(1, true); setTimeout(() => checkForUpdate(true), 80); }],
   ];
   window.voiceCommand = (text) => {
     const t = String(text || '').trim();
@@ -2660,8 +1917,6 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
       const friend = state.friends.find((f) => f.user.name.includes(name)
         || name.includes(f.user.name));
       if (friend) { openChat(friend.user); return true; }
-      const asst = ASSISTANTS.find((x) => x.id !== 'muse' && name.includes(x.name));
-      if (asst) { openAssistant(asst); return true; }
       toast(`ما لقيتش محادثة مع ${name}`);
       guideSpeak(`ما لقيتش محادثة مع ${name}`, true);
       return true;
@@ -2678,63 +1933,16 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
     rec.onresult = (e) => {
       const alts = [...e.results[0]].map((a) => a.transcript);
       if (!alts.some((a) => window.voiceCommand(a))) {
-        toast('ما فهمتش، عاودي: واتساب، فيسبوك، المفضلة…');
+        toast('ما فهمتش، عاودي: واتساب، المفضلة، الحالات…');
         guideSpeak('ما فهمتش، عاودي: واتساب، ذهبي، محادثة مع اسم الصديقة', true);
       }
     };
     rec.onerror = () => { toast('🎙️ ما تسمعش الصوت، عاودي المحاولة'); };
-    rec.onend = () => { vcBtn.classList.remove('listening'); $('#voiceCmdHint').textContent = 'اضغطي وهضري: «واتساب»، «فيسبوك»، «المفضلة»، «الحالات»…'; };
+    rec.onend = () => { vcBtn.classList.remove('listening'); $('#voiceCmdHint').textContent = 'اضغطي وهضري: «واتساب»، «المفضلة»، «الحالات»…'; };
     try { rec.start(); } catch { vcBtn.classList.remove('listening'); }
   });
 
-  // 2) مواقيت الصلاة (Aladhan) + الأذكار
-  const PRAYERS = [['Fajr','الفجر 🌅'],['Sunrise','الشروق ☀️'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب 🌇'],['Isha','العشاء 🌙']];
-  const prayerBtn = $('#prayerBtn');
-  if (prayerBtn) prayerBtn.addEventListener('click', async () => {
-    const city = ($('#prayerCityManual').value.trim() || $('#prayerCity').value);
-    const box = $('#prayerTimes'); box.innerHTML = '<p class="note">كنجيب المواقيت… 🕌</p>';
-    try {
-      const r = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=Morocco&method=21`);
-      const d = await r.json();
-      if (!d || !d.data || !d.data.timings) throw new Error('no data');
-      const t = d.data.timings;
-      box.innerHTML = `<div class="prayer-grid">${PRAYERS.map(([k,n]) =>
-        `<div><span class="bubble" style="max-width:100%"><span class="msg-text">${n} ${String(t[k]||'').slice(0,5)}</span><button class="speak-btn" title="اسمع" data-speak="اسمع">🔊</button></span></div>`).join('')}</div>
-        <p class="note tiny-note">المصدر: Aladhan · ${esc(city)}</p>`;
-      guideSpeak(`مواقيت الصلاة في ${city}: الفجر ${String(t.Fajr).slice(0,5)}، الظهر ${String(t.Dhuhr).slice(0,5)}، العصر ${String(t.Asr).slice(0,5)}، المغرب ${String(t.Maghrib).slice(0,5)}، العشاء ${String(t.Isha).slice(0,5)}`, true);
-    } catch {
-      box.innerHTML = '<p class="note">⚠️ ما قدرناش نجيبو المواقيت دابا، تأكدي من الإنترنت وعاودي المحاولة.</p>';
-      guideSpeak('ما قدرناش نجيبو المواقيت، تأكدي من الإنترنت', true);
-    }
-  });
-  const ADHKAR = {
-    morning: ['أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
-      'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور',
-      'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد صلى الله عليه وسلم نبياً',
-      'سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته',
-      'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',
-      'اللهم إني أسألك علماً نافعاً، ورزقاً طيباً، وعملاً متقبلاً'],
-    evening: ['أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
-      'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير',
-      'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد صلى الله عليه وسلم نبياً',
-      'أعوذ بكلمات الله التامات من شر ما خلق',
-      'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',
-      'سبحان الله وبحمده، مائة مرة'],
-  };
-  document.querySelectorAll('[data-adhkar]').forEach((b) => b.addEventListener('click', () => {
-    const list = ADHKAR[b.dataset.adhkar] || [];
-    $('#adhkarList').innerHTML = list.map((t) =>
-      `<span class="bubble" style="max-width:100%"><span class="msg-text">📿 ${esc(t)}</span><button class="speak-btn" title="اسمع الذكر" data-speak="اسمع الذكر">🔊</button></span>`).join('');
-    guideSpeak(b.dataset.adhkar === 'morning' ? 'أذكار الصباح' : 'أذكار المساء', true);
-  }));
 
-  // 6) معاينة فلتر الفيديو قبل النشر
-  const vf = $('#videoFilter'), vp = $('#videoPreview'), vu = $('#videoUploadInput');
-  if (vf && vp) vf.addEventListener('change', () => { vp.className = 'vfilter-' + vf.value; });
-  if (vu && vp) vu.addEventListener('change', () => {
-    const file = vu.files[0];
-    if (file) { vp.src = URL.createObjectURL(file); vp.classList.remove('hidden'); vp.className = 'vfilter-' + (vf ? vf.value : 'none'); vp.play().catch(()=>{}); }
-  }, true);
 })();
 
 // v33: بحث سريع في لائحة المحادثات 🔍

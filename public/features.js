@@ -4,67 +4,6 @@ const REACTIONS = ['❤️','😂','😮','😢','😡','👍'];
 const when = (ts) => new Date(ts).toLocaleString('ar-MA');
 let closeFriendIds = new Set();
 
-async function loadPosts() {
-  try {
-    const { posts } = await api(window.guestMode ? '/api/guest/posts?page=facebook' : '/api/posts?page=facebook');
-    $('#postsFeed').innerHTML = posts.length ? posts.map(postHtml).join('')
-      : '<p class="note">ما كاين حتى منشور دابا. كتبي أول منشور 📝</p>';
-  } catch {}
-}
-function postHtml(post) {
-  const reacts = (post.reactions || []).map((r) => `${r.reaction} ${r.n}`).join(' ');
-  return `<article class="post" data-post="${post.id}">
-    <div class="friend-row" style="border:none;padding:0">${avatarHtml(post.user)}
-      <div class="friend-info"><div>${esc(post.user.name)}${post.sharedFrom ? ` <span class="offline">(بارطاجات من ${esc(post.sharedFrom)})</span>` : ''}</div>
-      <div class="offline">${when(post.createdAt)}</div></div>
-      <button class="btn small icon-only" data-profile="${post.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button></div>
-    ${post.text ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(post.text)}</span><button class="speak-btn" title="اسمع المنشور" data-speak="اسمع المنشور">🔊</button></p>` : ''}
-    ${post.photoUrl ? `<img class="post-photo" src="${post.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة المنشور">` : ''}
-    ${post.poll ? `<div class="poll-box">${post.poll.options.map((o,i)=>`<button class="poll-opt ${post.poll.myVote===i?'mine':''}" data-pollvote="${post.id}:${i}" ${window.guestMode?'disabled':''} aria-label="${esc(o.text)}"><span class="poll-bar" style="width:${o.pct}%"></span><span>${post.poll.myVote===i?'✅ ':''}${esc(o.text)} · ${o.pct}% (${o.votes})</span></button>`).join('')}<p class="note">📊 ${post.poll.total} صوت${window.guestMode?' · دخلي بحسابك باش تصوتي':post.poll.myVote!==null?' · صوتي صافي':''}</p></div>` : ''}
-    <div class="reel-actions">
-      <button data-postreact="${post.id}">${post.myReaction || '❤️'} ${reacts}</button>
-      <button data-postcomments="${post.id}">💬 ${post.comments}</button>
-      <button data-postsave="${post.id}">🔖</button>
-      <button data-postshare="${post.id}" aria-label="بارطاجي" title="بارطاجي" data-speak="بارطاجي">↗️</button>
-      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button>` : ''}
-    </div>
-    <div class="reel-comments hidden" id="pcomments-${post.id}"></div>
-  </article>`;
-}
-async function publishPost(payload) {
-  try {
-    await api('/api/posts', { method:'POST', body: JSON.stringify({ page:'facebook', visibility: ($('#postVisibility') || {}).value || 'friends', ...payload }) });
-    toast('تنشر المنشور 📝'); guideSpeak('تنشر المنشور ديالك', true); loadPosts();
-  } catch (e) { toast(e.message); }
-}
-const pollToggleBtn = $('#pollToggleBtn');
-if (pollToggleBtn) pollToggleBtn.addEventListener('click', () => {
-  $('#pollInputs').classList.toggle('hidden'); guideSpeak('استطلاع رأي: كتبي السؤال والاختيارات', true);
-});
-$('#postTextBtn').addEventListener('click', () => {
-  const text = $('#postTextInput').value.trim();
-  if (!text) return toast('كتب المنشور أولاً');
-  const payload = { text };
-  if (!$('#pollInputs').classList.contains('hidden')) {
-    const options = [...document.querySelectorAll('#pollInputs input')].map((i)=>i.value.trim()).filter(Boolean);
-    if (options.length < 2) return toast('الاستطلاع خاصو جوج اختيارات على الأقل 📊');
-    payload.poll = { options };
-    document.querySelectorAll('#pollInputs input').forEach((i)=>i.value='');
-    $('#pollInputs').classList.add('hidden');
-  }
-  $('#postTextInput').value = ''; publishPost(payload);
-});
-$('#postPhotoInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; e.target.value = '';
-  if (!file) return;
-  try {
-    const dataUrl = await resizeImageFile(file, 1080);
-    await publishPost({ text: $('#postTextInput').value.trim(),
-      photoBase64: dataUrl.split(',')[1], mime: 'image/jpeg' });
-    $('#postTextInput').value = '';
-  } catch { toast('الصورة ما تقراتش'); }
-});
-
 async function loadNotifications() {
   try {
     const { notifications, unread } = await api('/api/notifications');
@@ -88,7 +27,7 @@ $('#notifReadBtn').addEventListener('click', async () => {
   loadNotifications(); toast('تعلّمو كمقروئين ✅');
 });
 document.querySelectorAll('[data-back-home]').forEach((b) =>
-  b.addEventListener('click', () => showTab('home')));
+  b.addEventListener('click', () => showTab('chat')));
 
 async function openProfile(userId) {
   showTab('profile', true);
@@ -119,73 +58,11 @@ async function openProfile(userId) {
 }
 $('#myProfileBtn').addEventListener('click', () => me && openProfile(me.id));
 document.addEventListener('click', (e) => {
-  if (e.target.id === 'changePicBtn') { showPage(7, true);
+  if (e.target.id === 'changePicBtn') { showPage(1, true);
     setTimeout(() => { const el = $('#avatarPhotoInput');
       if (el) el.closest('.avatar-picker').scrollIntoView({ behavior:'smooth' }); }, 150); }
 });
 
-async function loadEvents() {
-  try {
-    const { events } = await api('/api/events');
-    $('#eventsList').innerHTML = events.length ? events.map((e) => `
-      <div class="fav-row">${avatarHtml(e.owner, false, 'avatar-sm')}<div class="fav-body">
-        <span class="bubble" style="max-width:100%"><span class="msg-text">🎉 ${esc(e.title)} — ${when(e.at)}، من عند ${esc(e.owner.name)}</span><button class="speak-btn">🔊</button></span>
-        <div class="offline">${e.invites.map((i) => `${esc(i.user.name)}: ${i.rsvp === 'yes' ? 'غادي يجي ✅' : i.rsvp === 'no' ? 'ما غاديش يجي ❌' : 'مازال ما جاوب'}`).join('، ')}</div>
-      </div>
-      ${e.owner.id !== me.id ? `<button class="btn small primary icon-only" data-rsvp="${e.id}:yes" aria-label="غادي نجي" title="غادي نجي" data-speak="غادي نجي">✅</button>
-      <button class="btn small danger icon-only" data-rsvp="${e.id}:no" aria-label="ما نقدرش" title="ما نقدرش" data-speak="ما نقدرش">❌</button>` : ''}</div>`).join('')
-      : '<p class="note">ما كاينة حتى مناسبة.</p>';
-    $('#eventInvitePick').innerHTML = state.friends.length
-      ? '<p class="note">عيّطي لصحابك:</p>' + state.friends.map((f) => `
-        <label class="switch-row pick-row">${avatarHtml(f.user, f.online, 'avatar-sm')} ${esc(f.user.name)}<input type="checkbox" class="event-invite" value="${f.user.id}"></label>`).join('')
-      : '<p class="note">زيدي أصدقاء باش تعيطي ليهم.</p>';
-  } catch {}
-}
-$('#createEventBtn').addEventListener('click', async () => {
-  const title = $('#eventTitleInput').value.trim();
-  const at = new Date($('#eventAtInput').value).getTime();
-  if (!title || !at) return toast('كتب اسم المناسبة وختار الوقت');
-  const inviteIds = [...document.querySelectorAll('.event-invite:checked')].map((c) => c.value);
-  try {
-    await api('/api/events', { method:'POST', body: JSON.stringify({ title, at, inviteIds }) });
-    toast('تصايبات المناسبة 🎉'); guideSpeak('تصايبات المناسبة وتعّيط لصحابك', true);
-    $('#eventTitleInput').value = ''; loadEvents();
-  } catch (e) { toast(e.message); }
-});
-
-async function loadMemories() {
-  try {
-    const m = await api('/api/memories');
-    const items = [...m.posts.map((p) => ({ kind:'منشور 📝', text:p.text, at:p.createdAt })),
-      ...m.videos.map((v) => ({ kind:'فيديو 🎬', text:v.caption, at:v.createdAt }))];
-    $('#memoriesBox').innerHTML = items.length
-      ? `<p class="note">${m.exact ? 'ذكرياتك في نفس هاد النهار من قبل 🕰️' : 'من ذكرياتك القديمة 🕰️'}</p>` +
-        items.map((i) => `<div class="fav-row"><div class="fav-body">
-          <span class="bubble" style="max-width:100%"><span class="msg-text">${i.kind} ${esc(i.text || '')}</span><button class="speak-btn">🔊</button></span>
-          <div class="offline">${when(i.at)}</div></div></div>`).join('')
-      : '<p class="note">مازال ما عندك ذكريات قديمة. نشري منشورات وفيديوهات وغادي يرجعو ليك هنا 🕰️</p>';
-  } catch {}
-}
-async function loadSavedVideos() {
-  try {
-    const { videos } = await api('/api/saved-videos');
-    $('#savedVideosList').innerHTML = videos.length ? videos.map((v) => `
-      <div class="fav-row"><div class="fav-body">
-        <span class="bubble" style="max-width:100%"><span class="msg-text">🎬 ${esc(v.caption || 'فيديو')} — من ${esc(v.user.name)}</span><button class="speak-btn">🔊</button></span>
-        ${v.embed ? embedHtml(v) + embedSourceBtn(v) : `<video class="vfilter-${v.filter || 'none'}" src="${v.fileUrl}?token=${encodeURIComponent(token)}" controls preload="metadata" style="width:100%;border-radius:12px"></video>`}
-      </div></div>`).join('')
-      : '<p class="note">اضغطي 🔖 على أي فيديو باش ترجعي ليه من بعد.</p>';
-  } catch {}
-}
-async function loadHashtags() {
-  try {
-    const { tags } = await api('/api/hashtags');
-    $('#hashtagsRow').innerHTML = tags.length
-      ? '<span class="note">الهاشتاغات الرائجة 🔥</span> ' + tags.map((t) =>
-        `<button class="btn small" data-hashtag="${esc(t.tag)}">${esc(t.tag)} (${t.n})</button>`).join(' ')
-      : '';
-  } catch {}
-}
 async function loadCloseFriends() {
   try {
     const { closeFriends } = await api('/api/close-friends');
@@ -205,8 +82,7 @@ async function loadCloseFriends() {
 }
 function loadExtras() {
   if (!me) return;
-  loadPosts(); loadNotifications(); loadEvents(); loadMemories();
-  loadSavedVideos(); loadHashtags(); loadCloseFriends();
+  loadNotifications(); loadCloseFriends();
 }
 setInterval(loadExtras, 60000);
 const extrasBoot = setInterval(() => { if (me) { loadExtras(); clearInterval(extrasBoot); } }, 1000);
@@ -219,68 +95,7 @@ document.addEventListener('click', async (e) => {
       await api(`/api/statuses/${b.dataset.statushl}/highlight`, { method:'POST', body:'{}' });
       toast('تزادات لأبرز الحالات ⭐'); guideSpeak('تزادات الحالة لأبرز الحالات في الملف ديالك', true);
     } else if (b.dataset.profile) openProfile(b.dataset.profile);
-    else if (b.dataset.postreact) {
-      const cur = REACTIONS.indexOf((b.textContent || '').trim().slice(0, 2));
-      const reaction = REACTIONS[(cur + 1) % REACTIONS.length] || '❤️';
-      await api(`/api/posts/${b.dataset.postreact}/react`, { method:'POST', body: JSON.stringify({ reaction }) });
-      speakText(reaction); loadPosts();
-    } else if (b.dataset.postsave) {
-      await api(`/api/posts/${b.dataset.postsave}/save`, { method:'POST', body:'{}' });
-      toast('🔖 تبدل الحفظ'); loadPosts();
-    } else if (b.dataset.postshare) {
-      await api(`/api/posts/${b.dataset.postshare}/share`, { method:'POST', body:'{}' });
-      toast('تبارطاجا المنشور ↗️'); guideSpeak('تبارطاجا المنشور في صفحتك', true); loadPosts();
-    } else if (b.dataset.postdel) {
-      if (!confirm('تحذفي هاد المنشور؟')) return;
-      await api('/api/posts/' + b.dataset.postdel, { method:'DELETE' });
-      toast('تحذف المنشور'); loadPosts();
-    } else if (b.dataset.postcomments) {
-      const box = $('#pcomments-' + b.dataset.postcomments);
-      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
-      const { comments } = await api(window.guestMode ? `/api/guest/posts/${b.dataset.postcomments}/comments` : `/api/posts/${b.dataset.postcomments}/comments`);
-      box.innerHTML = comments.map((c) => `<div class="fav-row">${avatarHtml(c.user, false, 'avatar-sm')}<div class="fav-body"><b>${esc(c.user.name)}</b>
-        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn">🔊</button></span></div></div>`).join('')
-        || '<p class="note">ما كاين حتى تعليق 💬</p>';
-      box.insertAdjacentHTML('beforeend', `<div class="reel-comment-add">
-        <input type="text" maxlength="500" placeholder="كتب تعليق..." id="pcomment-input-${b.dataset.postcomments}">
-        <button class="btn primary small icon-only" data-postcomment-send="${b.dataset.postcomments}" aria-label="صيفط" title="صيفط" data-speak="صيفط">➤</button></div>`);
-      box.classList.remove('hidden'); guideSpeak('التعليقات', true);
-    } else if (b.dataset.postcommentSend) {
-      const input = $('#pcomment-input-' + b.dataset.postcommentSend);
-      const text = input.value.trim(); if (!text) return;
-      await api(`/api/posts/${b.dataset.postcommentSend}/comments`, { method:'POST', body: JSON.stringify({ text }) });
-      loadPosts();
-    } else if (b.dataset.pollvote) {
-      if (window.guestMode) return toast('دخلي بحسابك باش تصوتي 📊');
-      const [pid, idx] = b.dataset.pollvote.split(':');
-      try { await api(`/api/posts/${pid}/vote`, { method:'POST', body: JSON.stringify({ option:Number(idx) }) });
-        toast('تصوّت 📊'); guideSpeak('تسجل الصوت ديالك', true);
-      } catch (err) { toast(err.message); }
-      loadPosts(); if (window.loadPagePosts) ['tiktok','instagram','youtube','facebook'].forEach((p)=>loadPagePosts(p));
-    } else if (b.dataset.rsvp) {
-      const [id, rsvp] = b.dataset.rsvp.split(':');
-      await api(`/api/events/${id}/rsvp`, { method:'POST', body: JSON.stringify({ rsvp }) });
-      toast(rsvp === 'yes' ? 'غادي تجي ✅' : 'جاوبتي ما تقدرش ❌'); loadEvents();
-    } else if (b.dataset.vsave) {
-      const { video } = await api(`/api/videos/${b.dataset.vsave}/save`, { method:'POST', body:'{}' });
-      b.textContent = '🔖'; b.classList.toggle('saved', !!video.saved);
-      toast(video.saved ? 'تحفظ الفيديو 🔖' : 'تحيد من المحفوظة');
-      guideSpeak(video.saved ? 'تحفظ الفيديو في المفضلة' : 'تحيد الفيديو من المحفوظة', true);
-      loadSavedVideos();
-    } else if (b.dataset.vreact) {
-      const reaction = REACTIONS[Math.floor(Math.random() * REACTIONS.length)];
-      await api(`/api/videos/${b.dataset.vreact}/like`, { method:'POST', body: JSON.stringify({ reaction }) });
-      speakText(reaction); toast(`تفاعلتي ${reaction}`);
-    } else if (b.dataset.vfollow) {
-      const r = await api('/api/follow/' + b.dataset.vfollow, { method:'POST', body:'{}' });
-      b.textContent = r.following ? '✅' : '➕';
-      guideSpeak(r.following ? 'وليتي كتتبعيه' : 'حيدتي التتبع', true);
-    } else if (b.dataset.vprofile) openProfile(b.dataset.vprofile);
-    else if (b.dataset.hashtag) {
-      $('#videoSearchInput').value = b.dataset.hashtag;
-      guideSpeak(`كنقلب على ${b.dataset.hashtag}`, true);
-      if (typeof runVideoSearch === 'function') runVideoSearch();
-    } else if (b.dataset.msgreact) {
+    else if (b.dataset.msgreact) {
       await api(`/api/messages/${b.dataset.msgreact}/react`, { method:'POST', body: JSON.stringify({ reaction:'❤️' }) });
       speakText('❤️'); if (chatFriend) openChat(chatFriend);
     } else if (b.dataset.msgquote) {
@@ -394,8 +209,6 @@ window.onExtraWs = async (m) => {
   if (m.type === 'notification') {
     guideSpeak(m.notification.text, true); toast('🔔 ' + m.notification.text);
     notify('تواصل وفاء', m.notification.text); loadNotifications(); if (window.refreshBadges) refreshBadges(true);
-  } else if (m.type === 'post-new') {
-    guideSpeak(`منشور جديد من ${m.from.name}`, true); toast(`📝 منشور جديد من ${m.from.name}`); loadPosts(); if (window.refreshBadges) refreshBadges(true);
   } else if (m.type === 'typing') {
     if (chatFriend && m.from.id === chatFriend.id) {
       $('#chatPresence').textContent = `✍️ ${m.from.name} كتكتب دابا…`;
@@ -418,52 +231,3 @@ window.onExtraWs = async (m) => {
     toast('سالات المكالمة 📴'); endCall(false);
   }
 };
-
-// منشورات كل صفحة بوحدها
-async function loadPagePosts(page) {
-  try {
-    const { posts } = await api((window.guestMode ? '/api/guest/posts?page=' : '/api/posts?page=') + page);
-    document.querySelectorAll('.page-posts-' + page).forEach((box) => {
-      box.innerHTML = posts.length ? posts.map(postHtml).join('')
-        : '<p class="note">ما كاين حتى منشور في هاد الصفحة دابا 📝</p>';
-    });
-  } catch {}
-}
-window.loadPagePosts = loadPagePosts;
-document.querySelectorAll('[data-page-post]').forEach((b) => b.addEventListener('click', async () => {
-  const page = b.dataset.pagePost;
-  const input = b.parentElement.querySelector('input[type="text"]');
-  const text = input ? input.value.trim() : '';
-  if (!text) return toast('كتب المنشور أولاً');
-  try {
-    const visEl = document.querySelector(`[data-page-visibility="${page}"]`);
-    await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page, visibility: (visEl || {}).value || 'friends' }) });
-    if (input) input.value = '';
-    toast('تنشر المنشور في الصفحة 📝'); guideSpeak('تنشر المنشور ديالك في الصفحة', true);
-    loadPagePosts(page); if (page === 'facebook') loadPosts();
-  } catch (e) { toast(e.message); }
-}));
-
-// استطلاع في منشورات كل صفحة 📊
-document.querySelectorAll('[data-page-post]').forEach((b) => {
-  const pb = document.createElement('button');
-  pb.className = 'btn primary small icon-only'; pb.textContent = '📊';
-  pb.title = 'استطلاع رأي'; pb.setAttribute('aria-label','استطلاع رأي'); pb.dataset.speak = 'استطلاع رأي';
-  b.after(pb);
-  pb.addEventListener('click', async () => {
-    const page = b.dataset.pagePost;
-    const input = b.parentElement.querySelector('input[type="text"]');
-    const text = input ? input.value.trim() : '';
-    if (!text) return toast('كتبي سؤال الاستطلاع أولاً 📊');
-    const raw = prompt('كتبي الاختيارات مفصولة بفاصلة، من جوج حتى لربعة:');
-    if (!raw) return;
-    const options = raw.split(/[,،]/).map((x)=>x.trim()).filter(Boolean).slice(0,4);
-    if (options.length < 2) return toast('خاص جوج اختيارات على الأقل 📊');
-    try {
-      const visEl = document.querySelector(`[data-page-visibility="${page}"]`);
-      await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page, poll:{options}, visibility:(visEl||{}).value||'friends' }) });
-      if (input) input.value=''; toast('تنشر الاستطلاع 📊'); guideSpeak('تنشر الاستطلاع ديالك', true);
-      loadPagePosts(page); if (page==='facebook') loadPosts();
-    } catch (e) { toast(e.message); }
-  });
-});

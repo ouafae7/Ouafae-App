@@ -536,9 +536,6 @@ function badgeCounts(me) {
     .filter((post) => onPage(post.page, page, 'facebook') && canSeePost(me, post)).length;
   const newVideos = (page) => db.prepare('SELECT * FROM videos WHERE created_at>? AND user_id!=?').all(since(page), me.id)
     .filter((v) => onPage(v.page, page, 'tiktok') && canSeeVideo(me, v)).length;
-  const assistantUnread = db.prepare(`SELECT COUNT(*) AS n FROM assistant_messages
-    WHERE user_id=? AND sender='assistant' AND read_at IS NULL AND type!='deleted' AND id NOT IN
-      (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='assistant')`).get(me.id, me.id).n;
   const markedChat = db.prepare(`SELECT COUNT(*) AS n FROM conversation_unread cu
     WHERE cu.user_id=? AND cu.kind='chat' AND NOT EXISTS
       (SELECT 1 FROM messages m WHERE m.from_id=cu.target_id AND m.to_id=?
@@ -549,18 +546,8 @@ function badgeCounts(me) {
        ON r.message_id=gm.id AND r.user_id=?
        WHERE gm.group_id=cu.target_id AND gm.from_id!=? AND gm.type!='deleted'
        AND r.read_at IS NULL)`).get(me.id, me.id, me.id).n;
-  const markedAssistant = db.prepare(`SELECT COUNT(*) AS n FROM conversation_unread cu
-    WHERE cu.user_id=? AND cu.kind='assistant' AND NOT EXISTS
-      (SELECT 1 FROM assistant_messages am WHERE am.user_id=? AND am.assistant_id=cu.target_id
-       AND am.sender='assistant' AND am.read_at IS NULL AND am.type!='deleted')`).get(me.id, me.id).n;
   return {
-    whatsapp: directUnread + groupUnread + incomingReq + markedChat + markedGroup,
-    facebook: newPosts('facebook') + newVideos('facebook') + notifUnread,
-    tiktok: newVideos('tiktok') + newPosts('tiktok'),
-    instagram: newVideos('instagram') + newPosts('instagram'),
-    youtube: newVideos('youtube') + newPosts('youtube'),
-    google: 0,
-    assistants: assistantUnread + markedAssistant,
+    whatsapp: directUnread + groupUnread + incomingReq + markedChat + markedGroup + notifUnread,
     settings: 0,
   };
 }
@@ -752,7 +739,12 @@ async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api',...]
   const route = parts.slice(1).join('/');
   try {
-    if (route === 'health') return json(res, 200, { ok: true, time: now() });
+    if (route === 'health') return json(res, 200, { ok: true, version: 'wafaa-v38', time: now() });
+    // v38: تحيدات المحادثة الخاصة والمساعدون نهائياً بطلب وفاء — حتى رابط ما بقى خدام
+    if (route === 'private' || route.startsWith('private/') ||
+        route === 'assistants' || route.startsWith('assistants/') ||
+        route.startsWith('admin/private') || route.startsWith('admin/assistants'))
+      return json(res, 404, { error: 'ما كاينش' });
 
     if (route === 'profile' && req.method === 'POST') {
       // الدخول بالاسم فقط بلا كلمة سر — v37. كل دخول جديد (جهاز آخر) كيصايب
@@ -1277,8 +1269,7 @@ async function handleApi(req, res, url) {
       const tid = String(targetId || '');
       const valid = (kind === 'chat' && areFriends(me.id, tid))
         || (kind === 'group' && isGroupMember(tid, me.id))
-        || (kind === 'assistant' && !!ASSISTANTS[tid])
-        || (kind === 'private' && tid === 'muse' && !!privateSession(req, me));
+;
       if (!valid) return json(res, 404, { error: 'المحادثة ما كايناش' });
       if (convMark[1] === 'unread') {
         db.prepare('INSERT OR REPLACE INTO conversation_unread VALUES (?,?,?,?)')
@@ -1299,11 +1290,6 @@ async function handleApi(req, res, url) {
             (SELECT id FROM group_messages WHERE group_id=?)`).run(now(), now(), me.id, tid);
           for (const uid of groupMembers(tid))
             if (uid !== me.id) sendTo(uid, { type: 'group-read', groupId: tid, userId: me.id });
-        } else if (kind === 'assistant') {
-          db.prepare(`UPDATE assistant_messages SET read_at=COALESCE(read_at,?)
-            WHERE user_id=? AND assistant_id=? AND sender='assistant'`).run(now(), me.id, tid);
-        } else if (kind === 'private') {
-          db.prepare("UPDATE private_messages SET read_at=COALESCE(read_at,?) WHERE sender='muse'").run(now());
         }
       }
       return json(res, 200, { ok: true, unread: convMark[1] === 'unread', badges: badgeCounts(me) });
@@ -2006,8 +1992,6 @@ async function handleApi(req, res, url) {
       let ok = false;
       if (tt === 'friend') ok = areFriends(me.id, tid) && !isBlocked(me.id, tid);
       else if (tt === 'group') ok = isGroupMember(tid, me.id);
-      else if (tt === 'assistant') ok = !!ASSISTANTS[tid];
-      else if (tt === 'private') ok = !!privateSession(req, me);
       if (!ok) return json(res, 403, { error: 'هاد المحادثة ما مسموحاش' });
       const pending = db.prepare(
         'SELECT COUNT(*) AS n FROM scheduled_messages WHERE user_id=? AND sent=0').get(me.id).n;

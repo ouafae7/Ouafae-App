@@ -1,7 +1,7 @@
-const CACHE = 'wafaa-v37';
+const CACHE = 'wafaa-v38';
 self.addEventListener('install', (e) => {
   // ما كنبدلوش بوحدنا: كنستناو زر التحديث 🔄 باش المستخدم يختار وقت التبديل
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/platforms.js', '/app.js', '/voicefx.js', '/features.js', '/icon.svg', '/manifest.webmanifest'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/app.js', '/voicefx.js', '/features.js', '/icon.svg', '/manifest.webmanifest'])));
 });
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
