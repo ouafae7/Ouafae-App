@@ -175,6 +175,8 @@ function showPage(i, silent = false) {
   if (pg.platform) currentPlatform = pg.platform;
   showTab(pg.tab, true);
   if (pg.platform) showPlatform(pg.platform, true);
+  if (pg.name === 'فيسبوك') loadPlatformVideos('facebook', 'fbReels');
+  if (pg.name === 'تيك توك' && window.loadPagePosts) loadPagePosts('tiktok');
   renderPageDots();
   if (!silent) guideSpeak(`صفحة ${pg.name}`, true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1408,24 +1410,56 @@ document.querySelectorAll('[data-platform-videos]').forEach((b) => b.addEventLis
   guideSpeak('الفيديوهات', true);
   showTab('videos', true);
 }));
-async function loadPlatformVideos(key) {
-  const area = $('#platformVideos-' + key);
+async function loadPlatformVideos(key, areaId) {
+  const area = areaId ? $('#' + areaId) : $('#platformVideos-' + key);
   if (!area) return;
   try {
-    const { videos } = await api('/api/videos');
+    const { videos } = await api('/api/videos?page=' + key);
     area.innerHTML = videos.length ? videos.slice(0, 10).map((v) => `
-      <article class="reel">
+      <article class="reel" data-vid="${v.id}">
         <video src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
-        <div class="reel-info"><b>${esc(v.user.name)}</b>
-        ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان">🔊</button></p>` : ''}
-        <p class="note">❤️ ${v.likes} · 💬 ${v.comments} — اضغطي على الفيديو باش يخدم الصوت</p></div>
+        <div class="reel-info">
+          <div class="friend-row" style="border:none;padding:0">${avatarHtml(v.user)}
+            <div class="friend-info"><div>${esc(v.user.name)}</div></div></div>
+          ${v.likedBy && v.likedBy.length ? `<p class="note">❤️ عجبات ${v.likedBy.map(esc).join('، ')}</p>` : ''}
+          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان">🔊</button></p>` : ''}
+          <p class="note">قلّبي لفوق للفيديو اللي بعدو · اضغطي على الفيديو للصوت 🔊</p>
+        </div>
+        <div class="reel-actions">
+          <button data-pvlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}" title="إعجاب">❤️<br>${v.likes}</button>
+          <button data-pvcomment="${v.id}" title="تعليقات">💬<br>${v.comments}</button>
+          <button data-pvshare="${v.id}" data-caption="${esc(v.caption || '')}" title="مشاركة">↗️</button>
+          <button data-pvsave="${v.id}" title="حفظ">${v.saved ? '🔖' : '🔖'}</button>
+        </div>
       </article>`).join('')
-      : '<p class="note">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من خانة الفيديوهات 🎬</p>';
+      : '<p class="note" style="color:#fff;padding:16px">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من صفحة تيك توك 🎬</p>';
     area.querySelectorAll('video').forEach((vid) => vid.addEventListener('click', () => {
-      if (vid.muted) { vid.muted = false; vid.play().catch(() => {}); }
+      if (vid.muted) { vid.muted = false; vid.play().catch(() => {}); toast('🔊 الصوت خدام'); }
       else if (vid.paused) vid.play().catch(() => {}); else vid.pause();
     }));
-  } catch (e) { area.innerHTML = '<p class="note">ما قدرناش نجيبو الفيديوهات دابا.</p>'; }
+    // تشغيل تلقائي للريل اللي باين
+    const obs = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        const vid = en.target.querySelector('video'); if (!vid) continue;
+        if (en.isIntersecting && en.intersectionRatio > 0.6) vid.play().catch(() => {}); else vid.pause();
+      }
+    }, { root: area, threshold: [0.6] });
+    area.querySelectorAll('.reel').forEach((r) => obs.observe(r));
+    area.querySelectorAll('[data-pvlike]').forEach((b) => b.addEventListener('click', async () => {
+      try { const { video } = await api(`/api/videos/${b.dataset.pvlike}/like`, { method:'POST', body:'{}' });
+        b.innerHTML = `❤️<br>${video.likes}`; b.classList.toggle('liked', video.likedByMe);
+        if (video.likedByMe) speakText('❤️'); } catch (e) { toast(e.message); }
+    }));
+    area.querySelectorAll('[data-pvsave]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/api/videos/${b.dataset.pvsave}/save`, { method:'POST', body:'{}' }); toast('🔖 تحفظ في المفضلة'); } catch (e) { toast(e.message); }
+    }));
+    area.querySelectorAll('[data-pvshare]').forEach((b) => b.addEventListener('click', async () => {
+      const text = `شوف هاد الفيديو في تطبيق تواصل وفاء 🎬 ${b.dataset.caption}\n${location.origin}`;
+      if (navigator.share) navigator.share({ title:'تواصل وفاء', text }).catch(() => {});
+      else { await navigator.clipboard.writeText(text).catch(() => {}); toast('تنسخ الرابط 📋'); }
+    }));
+    area.querySelectorAll('[data-pvcomment]').forEach((b) => b.addEventListener('click', () => showPage(2)));
+  } catch (e) { area.innerHTML = '<p class="note" style="color:#fff;padding:16px">ما قدرناش نجيبو الفيديوهات دابا.</p>'; }
 }
 function showPlatform(key, silent = false) {
   currentPlatform = key;
@@ -1433,7 +1467,7 @@ function showPlatform(key, silent = false) {
   document.querySelectorAll('[data-platform-tab]').forEach((b) => b.classList.toggle('active', b.dataset.platformTab === key));
   const plat = window.PLATFORMS[key];
   if (!silent && plat) guideSpeak(key === 'google' ? 'خانة جوجل: البحث' : `خانة ${plat.name}: الفيديوهات`, true);
-  if (key !== 'google') loadPlatformVideos(key);
+  if (key !== 'google') { loadPlatformVideos(key); if (window.loadPagePosts) loadPagePosts(key); }
 }
 document.querySelectorAll('[data-platform-tab]').forEach((b) => b.addEventListener('click', () => showPlatform(b.dataset.platformTab)));
 document.querySelectorAll('[data-platform-tile]').forEach((b) => b.addEventListener('click', () => {
@@ -1481,7 +1515,7 @@ document.querySelectorAll('#videoSourceTabs button').forEach((b) => b.addEventLi
 }));
 async function loadVideos() {
   try {
-    const { videos } = await api('/api/videos' + (videoQuery ? '?q=' + encodeURIComponent(videoQuery) : ''));
+    const { videos } = await api('/api/videos?page=tiktok' + (videoQuery ? '&q=' + encodeURIComponent(videoQuery) : ''));
     videosCache = videos;
     const feed = $('#videoFeed');
     feed.innerHTML = videos.length ? videos.map((v) => `
@@ -1530,7 +1564,7 @@ async function loadVideos() {
           vid.play().catch(() => {});
         } else vid.pause();
       }
-    }, { threshold: [0.55] });
+    }, { root: feed, threshold: [0.55] });
     feed.querySelectorAll('.reel').forEach((r) => videoObserver.observe(r));
     feed.querySelectorAll('[data-vlike]').forEach((b) => b.addEventListener('click', async () => {
       try {
@@ -1602,11 +1636,31 @@ $('#videoUploadInput').addEventListener('change', async (e) => {
     if (duration && duration > 185) return toast('الفيديو طويل بزاف، أقصى حد 3 دقائق');
     await api('/api/videos', { method:'POST', body: JSON.stringify({
       videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4',
-      duration, caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none' }) });
+      duration, page:'tiktok', caption: $('#videoCaptionInput').value.trim(), filter: ($('#videoFilter') || {}).value || 'none' }) });
     $('#videoCaptionInput').value = '';
     toast('تنشر الفيديو 🎬'); guideSpeak('تنشر الفيديو ديالك', true);
     loadVideos();
   } catch (err) { toast(err.message || 'الفيديو ما تصيفطش'); }
+});
+
+async function uploadPageVideo(file, page) {
+  if (!file) return;
+  if (file.size > 25 * 1024 * 1024) return toast('الفيديو كبير بزاف، أقصى حد 25 ميغا');
+  toast('كنصيفط الفيديو… 🎬');
+  try {
+    await api('/api/videos', { method:'POST', body: JSON.stringify({
+      videoBase64: await blobToBase64(file), mime: file.type || 'video/mp4', page, caption: '' }) });
+    toast('تنشر الفيديو في الصفحة 🎬'); guideSpeak('تنشر الفيديو ديالك في الصفحة', true);
+    if (page === 'facebook') loadPlatformVideos('facebook', 'fbReels');
+    else loadPlatformVideos(page);
+  } catch (err) { toast(err.message || 'الفيديو ما تصيفطش'); }
+}
+document.querySelectorAll('[data-page-video]').forEach((inp) => inp.addEventListener('change', (e) => {
+  const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, inp.dataset.pageVideo);
+}));
+const fbVideoUploadInput = $('#fbVideoUploadInput');
+if (fbVideoUploadInput) fbVideoUploadInput.addEventListener('change', (e) => {
+  const file = e.target.files[0]; e.target.value = ''; uploadPageVideo(file, 'facebook');
 });
 
 // ---------- boot ----------

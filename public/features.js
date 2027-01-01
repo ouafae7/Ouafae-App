@@ -6,7 +6,7 @@ let closeFriendIds = new Set();
 
 async function loadPosts() {
   try {
-    const { posts } = await api('/api/posts');
+    const { posts } = await api('/api/posts?page=facebook');
     $('#postsFeed').innerHTML = posts.length ? posts.map(postHtml).join('')
       : '<p class="note">ما كاين حتى منشور دابا. كتبي أول منشور 📝</p>';
   } catch {}
@@ -32,7 +32,7 @@ function postHtml(post) {
 }
 async function publishPost(payload) {
   try {
-    await api('/api/posts', { method:'POST', body: JSON.stringify(payload) });
+    await api('/api/posts', { method:'POST', body: JSON.stringify({ page:'facebook', ...payload }) });
     toast('تنشر المنشور 📝'); guideSpeak('تنشر المنشور ديالك', true); loadPosts();
   } catch (e) { toast(e.message); }
 }
@@ -392,3 +392,27 @@ window.onExtraWs = async (m) => {
     toast('سالات المكالمة 📴'); endCall(false);
   }
 };
+
+// منشورات كل صفحة بوحدها
+async function loadPagePosts(page) {
+  try {
+    const { posts } = await api('/api/posts?page=' + page);
+    document.querySelectorAll('.page-posts-' + page).forEach((box) => {
+      box.innerHTML = posts.length ? posts.map(postHtml).join('')
+        : '<p class="note">ما كاين حتى منشور في هاد الصفحة دابا 📝</p>';
+    });
+  } catch {}
+}
+window.loadPagePosts = loadPagePosts;
+document.querySelectorAll('[data-page-post]').forEach((b) => b.addEventListener('click', async () => {
+  const page = b.dataset.pagePost;
+  const input = b.parentElement.querySelector('input[type="text"]');
+  const text = input ? input.value.trim() : '';
+  if (!text) return toast('كتب المنشور أولاً');
+  try {
+    await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page }) });
+    if (input) input.value = '';
+    toast('تنشر المنشور في الصفحة 📝'); guideSpeak('تنشر المنشور ديالك في الصفحة', true);
+    loadPagePosts(page); if (page === 'facebook') loadPosts();
+  } catch (e) { toast(e.message); }
+}));

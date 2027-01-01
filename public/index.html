@@ -79,7 +79,28 @@
         <p class="note">المنشورات والحالات والمناسبات والذكريات والأصدقاء هنا. فيديوهات فيسبوك نفسها كيتحلو في فيسبوك.</p>
       </div>
       <div class="card">
-        <h2>المنشورات 📝</h2>
+        <h2>الحالات 🌅</h2>
+        <div id="statusStrip" class="status-strip"></div>
+        <div class="status-add">
+          <input id="statusTextInput" type="text" placeholder="كتب حالة..." maxlength="500">
+          <button id="statusTextBtn" class="btn primary small">نشر</button>
+          <button id="statusVoiceBtn" class="btn small">🎙️ صوت</button>
+          <label class="btn small">📷 صورة<input id="statusPhotoInput" type="file" accept="image/*" class="hidden"></label>
+        </div>
+        <label class="field">شكون يشوف الحالة
+          <select id="statusAudience"><option value="friends">الأصدقاء كاملين</option><option value="close">الأصدقاء المقربين 💚 غير</option></select>
+        </label>
+        <p class="note">الحالة كتبقى 24 ساعة وكيشوفوها غير أصدقائك.</p>
+        <div id="statusViewer" class="status-viewer hidden"></div>
+      </div>
+      <div class="card">
+        <h2>ريلز فيسبوك 🎬</h2>
+        <label class="btn primary full">🎬 نشري فيديو في فيسبوك<input id="fbVideoUploadInput" type="file" accept="video/*" class="hidden"></label>
+        <div id="fbReels"><p class="note">الريلز غادي يبانو هنا، قلّبي لفوق باش تشوفي اللي بعدو.</p></div>
+        <p class="note">هادو فيديوهات صفحة فيسبوك على شكل ريلز. فيديوهات فيسبوك نفسها كيتحلو في فيسبوك.</p>
+      </div>
+      <div class="card">
+        <h2>منشورات فيسبوك 📝</h2>
         <div class="status-add">
           <input id="postTextInput" type="text" placeholder="شنو في بالك؟ كتب منشور... #هاشتاغ" maxlength="2000">
           <button id="postTextBtn" class="btn primary small">نشر</button>
@@ -222,6 +243,12 @@
         </label>
         <label class="btn primary full">🎬 نشري فيديو<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="hashtagsRow" class="hashtags-row"></div>
+        <h3>منشورات تيك توك 📝</h3>
+        <div class="status-add">
+          <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور في تيك توك..." maxlength="2000">
+          <button class="btn primary small" data-page-post="tiktok">نشر</button>
+        </div>
+        <div class="page-posts-tiktok"></div>
         <p class="note">فيديو قصير حتى 3 دقائق، وكيشوفوه غير أصدقائك. اضغطي على الفيديو باش يخدم الصوت.</p>
       </div>
       <div id="videoFeed" class="video-feed"></div>
@@ -275,6 +302,13 @@
           <a class="btn primary full" href="https://www.youtube.com/" target="_blank" rel="noopener">شوفي فيديوهات يوتيوب ▶️</a>
           <button class="btn small" data-platform-videos="x">فيديوهات التطبيق كاملة 🎬</button>
         </div>
+                <h3>منشورات يوتيوب 📝</h3>
+        <div class="status-add">
+          <input id="pagePostInput-youtube" type="text" placeholder="كتب منشور في يوتيوب..." maxlength="2000">
+          <button class="btn primary small" data-page-post="youtube">نشر</button>
+          <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="youtube"></label>
+        </div>
+        <div class="page-posts-youtube"></div>
         <div class="platform-video-area" id="platformVideos-youtube"><p class="note">الفيديوهات غادي يبانو هنا 🎬</p></div>
         <p class="note">فيديوهات يوتيوب نفسها كيتحلو في يوتيوب ↗️، حيت يوتيوب ما كيخليش الفيديوهات ديالو يبانو داخل تطبيق آخر، ويمكن يطلب ليك تسجلي الدخول تماك. اللي كيبان هنا هو فيديوهات التطبيق.</p>
       </div>
@@ -294,6 +328,13 @@
           <a class="btn primary full" href="https://www.tiktok.com/" target="_blank" rel="noopener">شوفي فيديوهات تيك توك 🎵</a>
           <button class="btn small" data-platform-videos="x">فيديوهات التطبيق كاملة 🎬</button>
         </div>
+                <h3>منشورات تيك توك 📝</h3>
+        <div class="status-add">
+          <input id="pagePostInput-tiktok" type="text" placeholder="كتب منشور في تيك توك..." maxlength="2000">
+          <button class="btn primary small" data-page-post="tiktok">نشر</button>
+          <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="tiktok"></label>
+        </div>
+        <div class="page-posts-tiktok"></div>
         <div class="platform-video-area" id="platformVideos-tiktok"><p class="note">الفيديوهات غادي يبانو هنا 🎬</p></div>
         <p class="note">فيديوهات تيك توك نفسها كيتحلو في تيك توك ↗️، حيت تيك توك ما كيخليش الفيديوهات ديالو يبانو داخل تطبيق آخر، ويمكن يطلب ليك تسجلي الدخول تماك. اللي كيبان هنا هو فيديوهات التطبيق.</p>
       </div>
@@ -313,6 +354,13 @@
           <a class="btn primary full" href="https://www.facebook.com/watch/" target="_blank" rel="noopener">شوفي فيديوهات فيسبوك 👍</a>
           <button class="btn small" data-platform-videos="x">فيديوهات التطبيق كاملة 🎬</button>
         </div>
+                <h3>منشورات فيسبوك 📝</h3>
+        <div class="status-add">
+          <input id="pagePostInput-facebook" type="text" placeholder="كتب منشور في فيسبوك..." maxlength="2000">
+          <button class="btn primary small" data-page-post="facebook">نشر</button>
+          <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="facebook"></label>
+        </div>
+        <div class="page-posts-facebook"></div>
         <div class="platform-video-area" id="platformVideos-facebook"><p class="note">الفيديوهات غادي يبانو هنا 🎬</p></div>
         <p class="note">فيديوهات فيسبوك نفسها كيتحلو في فيسبوك ↗️، حيت فيسبوك ما كيخليش الفيديوهات ديالو يبانو داخل تطبيق آخر، ويمكن يطلب ليك تسجلي الدخول تماك. اللي كيبان هنا هو فيديوهات التطبيق.</p>
       </div>
@@ -332,6 +380,13 @@
           <a class="btn primary full" href="https://www.instagram.com/reels/" target="_blank" rel="noopener">شوفي فيديوهات إنستغرام 📸</a>
           <button class="btn small" data-platform-videos="x">فيديوهات التطبيق كاملة 🎬</button>
         </div>
+                <h3>منشورات إنستغرام 📝</h3>
+        <div class="status-add">
+          <input id="pagePostInput-instagram" type="text" placeholder="كتب منشور في إنستغرام..." maxlength="2000">
+          <button class="btn primary small" data-page-post="instagram">نشر</button>
+          <label class="btn small">🎬 فيديو<input type="file" accept="video/*" class="hidden" data-page-video="instagram"></label>
+        </div>
+        <div class="page-posts-instagram"></div>
         <div class="platform-video-area" id="platformVideos-instagram"><p class="note">الفيديوهات غادي يبانو هنا 🎬</p></div>
         <p class="note">فيديوهات إنستغرام نفسها كيتحلو في إنستغرام ↗️، حيت إنستغرام ما كيخليش الفيديوهات ديالو يبانو داخل تطبيق آخر، ويمكن يطلب ليك تسجلي الدخول تماك. اللي كيبان هنا هو فيديوهات التطبيق.</p>
       </div>

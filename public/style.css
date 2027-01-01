@@ -250,3 +250,17 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .page-dots{display:flex;gap:6px;justify-content:center;margin:4px 0}
 .page-dots span{width:9px;height:9px;border-radius:50%;background:var(--primary-light)}
 .page-dots span.active{background:#c62828;transform:scale(1.35)}
+/* ريلز: شاشة كاملة عمودية، تقليب لفوق، أزرار على الجنب */
+.video-feed,.platform-video-area,#fbReels{height:calc(100dvh - 210px);min-height:420px;overflow-y:auto;scroll-snap-type:y mandatory;display:flex;flex-direction:column;gap:0;border-radius:var(--radius);background:#000}
+.reel{position:relative;flex:none;height:100%;scroll-snap-align:start;scroll-snap-stop:always;border-radius:0}
+.reel video{width:100%;height:100%;max-height:none;object-fit:cover;display:block;background:#000}
+.reel-info{position:absolute;left:0;right:64px;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;padding:34px 14px 14px}
+.reel-info .note,.reel-info .offline{color:#ffd9e2}
+.reel-actions{position:absolute;right:8px;bottom:84px;display:flex;flex-direction:column;gap:14px;align-items:center;margin:0}
+.reel-actions button{background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.65);border-radius:999px;padding:10px 12px;font-size:1rem;min-width:52px}
+.reel-actions button.liked{border-color:#ff1744;color:#ff8aab}
+.reel-comments{position:absolute;left:8px;right:72px;bottom:8px;background:var(--card);color:var(--ink);border-radius:14px;padding:10px;max-height:55%;overflow-y:auto;z-index:3}
+
+.post .reel-actions{position:static;flex-direction:row;flex-wrap:wrap;margin-top:8px}
+.post .reel-actions button{background:var(--card);color:var(--primary);border-color:var(--primary-light);min-width:0}
+.post .reel-comments{position:static;max-height:none}

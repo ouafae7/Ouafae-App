@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS chat_settings(pair_key TEXT PRIMARY KEY,disappear_ms 
   addCol('messages','view_once','INTEGER DEFAULT 0'); addCol('messages','viewed_at','INTEGER');
   addCol('statuses','audience','TEXT'); addCol('videos','filter','TEXT');
   addCol('users','last_seen','INTEGER'); addCol('video_likes','reaction','TEXT');
+  addCol('videos','page','TEXT'); addCol('posts','page','TEXT');
 }
 
 const id = () => crypto.randomUUID();
@@ -295,7 +296,10 @@ const groupMsgOut = (m) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
 
 // ---------- الفيديوهات 🎬 (ريلز: أصدقاء فقط) ----------
 const userSettings = (u) => { try { return JSON.parse((u && u.settings) || '{}'); } catch { return {}; } };
-const videoOut = (v, meId) => ({ id: v.id, filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pub(getUser(v.user_id)),
+const PAGE_KEYS = ['facebook','tiktok','instagram','youtube'];
+const normPage = (p, dflt) => PAGE_KEYS.includes(p) ? p : dflt;
+const onPage = (rowPage, page, dflt) => !page || (rowPage || dflt) === page;
+const videoOut = (v, meId) => ({ id: v.id, page: v.page || 'tiktok', filter: v.filter || 'none', saved: !!db.prepare('SELECT 1 FROM saved_videos WHERE user_id=? AND video_id=?').get(meId, v.id), following: !!db.prepare('SELECT 1 FROM follows WHERE user_id=? AND follow_id=?').get(meId, v.user_id), reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM video_likes WHERE video_id=? AND reaction IS NOT NULL GROUP BY reaction').all(v.id), user: pub(getUser(v.user_id)),
   likedBy: db.prepare('SELECT user_id FROM video_likes WHERE video_id=?').all(v.id)
     .map((r) => getUser(r.user_id)).filter(Boolean)
     .filter((u) => u.id !== meId && areFriends(meId, u.id) && !isBlocked(meId, u.id)
@@ -347,7 +351,7 @@ function notify(userId, type, text, refId) {
 }
 const canSeePost = (me, post) => !!post && (post.user_id === me.id ||
   (areFriends(me.id, post.user_id) && !isBlocked(me.id, post.user_id)));
-const postOut = (post, meId) => ({ id: post.id, user: pub(getUser(post.user_id)), text: post.text,
+const postOut = (post, meId) => ({ id: post.id, page: post.page || 'facebook', user: pub(getUser(post.user_id)), text: post.text,
   photoUrl: post.photo_file ? `/api/posts/${post.id}/photo` : null, sharedFrom: post.shared_from || null,
   createdAt: post.created_at,
   reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY reaction').all(post.id),
@@ -1055,8 +1059,9 @@ async function handleApi(req, res, url) {
     // ---------- الفيديوهات 🎬 ----------
     if (route === 'videos' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const page = normPage(url.searchParams.get('page'), null);
       const rows = db.prepare('SELECT * FROM videos ORDER BY created_at DESC LIMIT 100').all()
-        .filter((v) => canSeeVideo(me, v))
+        .filter((v) => canSeeVideo(me, v) && onPage(v.page, page, 'tiktok'))
         .filter((v) => !q || v.caption.toLowerCase().includes(q)
           || ((getUser(v.user_id) || {}).name || '').toLowerCase().includes(q));
       return json(res, 200, { videos: rows.map((v) => videoOut(v, me.id)) });
@@ -1077,8 +1082,9 @@ async function handleApi(req, res, url) {
       v.file = `video-${v.id}.${ext}`;
       fs.writeFileSync(path.join(DATA_DIR, 'videos', v.file), buf);
       v.filter = ['warm','cool','bw','vivid'].includes(body.filter) ? body.filter : 'none';
-      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter) VALUES (?,?,?,?,?,?,?,?)')
-        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter);
+      v.page = normPage(body.page, 'tiktok');
+      db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter,page) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(v.id, v.user_id, v.caption, v.file, v.mime, v.duration, v.created_at, v.filter, v.page);
       const fr = db.prepare(`SELECT requester_id,addressee_id FROM friendships
         WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(me.id, me.id);
       for (const f of fr) {
@@ -1164,8 +1170,9 @@ async function handleApi(req, res, url) {
 
     // ---------- المنشورات 📝 + الإشعارات 🔔 + الملف + الذكريات + المناسبات ----------
     if (route === 'posts' && req.method === 'GET') {
+      const page = normPage(url.searchParams.get('page'), null);
       const rows = db.prepare('SELECT * FROM posts ORDER BY created_at DESC LIMIT 100').all()
-        .filter((post) => canSeePost(me, post));
+        .filter((post) => canSeePost(me, post) && onPage(post.page, page, 'facebook'));
       return json(res, 200, { posts: rows.map((post) => postOut(post, me.id)) });
     }
     if (route === 'posts' && req.method === 'POST') {
@@ -1179,9 +1186,9 @@ async function handleApi(req, res, url) {
       }
       if (!text && !photoFile) return json(res, 400, { error: 'المنشور خاوي' });
       const post = { id: id(), user_id: me.id, text, photo_file: photoFile,
-        shared_from: null, created_at: now() };
-      db.prepare('INSERT INTO posts VALUES (?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at);
+        shared_from: null, created_at: now(), page: normPage(body.page, 'facebook') };
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page) VALUES (?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at, post.page);
       for (const uid of friendIds(me.id))
         if (!isBlocked(me.id, uid)) sendTo(uid, { type: 'post-new', post: postOut(post, uid), from: pub(me) });
       return json(res, 201, { post: postOut(post, me.id) });
@@ -1242,9 +1249,9 @@ async function handleApi(req, res, url) {
       const orig = db.prepare('SELECT * FROM posts WHERE id=?').get(postShare[1]);
       if (!canSeePost(me, orig)) return json(res, 404, { error: 'ما كاينش' });
       const post = { id: id(), user_id: me.id, text: orig.text, photo_file: orig.photo_file,
-        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now() };
-      db.prepare('INSERT INTO posts VALUES (?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at);
+        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now(), page: orig.page || 'facebook' };
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page) VALUES (?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at, post.page);
       return json(res, 201, { post: postOut(post, me.id) });
     }
     const postDel = route.match(/^posts\/([\w-]+)$/);
