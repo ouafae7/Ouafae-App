@@ -1,6 +1,6 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
-const DEFAULT_SETTINGS = { fontSize:'big', bold:true, theme:'pink', ringtone:'classic',
+const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'classic',
   autoplay:true, vibration:true, notifications:false, acceptRequests:true };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
@@ -49,6 +49,10 @@ async function refreshState() {
   state = await api('/api/state');
   me = state.user;
   settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
+  if (!localStorage.getItem('wafaa_font_small_v4')) {
+    localStorage.setItem('wafaa_font_small_v4', '1');
+    if (settings.fontSize !== 'small') { settings.fontSize = 'small'; saveSettings(); }
+  }
   applySettings(); renderAll();
 }
 function friendRow(f, withActions = true) {
@@ -119,7 +123,7 @@ function msgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const inner = m.type === 'voice'
     ? `<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>`
-    : esc(m.text);
+    : `<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button>`;
   return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${inner}<span class="time">${time}</span></div>`;
 }
 function appendMessage(m) {
@@ -365,6 +369,48 @@ $('#scanBtn').addEventListener('click', async () => {
   } catch { toast('خاصك تعطي إذن الكاميرا 📷'); }
 });
 
+
+// ---------- نطق الرسائل المكتوبة (اضغط على الرسالة باش تسمعها) ----------
+let speakingText = '';
+function pickArabicVoice() {
+  const voices = speechSynthesis.getVoices();
+  const ar = voices.filter((v) => /^ar([-_]|$)/i.test(v.lang));
+  if (!ar.length) return null;
+  const female = /(female|woman|salma|amina|layla|leila|nour|hoda|mariam|fatima|zira|amira|dalia)/i;
+  return ar.find((v) => /^ar[-_]MA/i.test(v.lang) && female.test(v.name))
+      || ar.find((v) => /^ar[-_]MA/i.test(v.lang))
+      || ar.find((v) => female.test(v.name))
+      || ar[0];
+}
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+function speakText(text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    toast('🔊 النطق ما خدامش في هاد الجهاز، جرّب تفتح التطبيق في المتصفح');
+    return;
+  }
+  if (speechSynthesis.speaking && speakingText === text) { // ضغطة ثانية = وقف
+    speechSynthesis.cancel(); speakingText = ''; return;
+  }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = pickArabicVoice();
+  if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'ar-MA';
+  u.rate = 1.0; u.pitch = 1.05;
+  speakingText = text;
+  u.onend = u.onerror = () => { if (speakingText === text) speakingText = ''; };
+  speechSynthesis.speak(u);
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.speak-btn');
+  const bubble = e.target.closest('.bubble');
+  if (!bubble) return;
+  if (!btn && e.target.closest('audio,button,a,input')) return; // ما نتدخلوش في الصوت/الأزرار
+  const span = bubble.querySelector('.msg-text');
+  if (span) speakText(span.textContent);
+});
+
 // ---------- settings wiring ----------
 $('#saveNameBtn').addEventListener('click', async () => {
   try {
@@ -422,7 +468,7 @@ function privateMsgHtml(m) {
     const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
     return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${cap}<span class="time">${time}</span></div>`;
   }
-  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}">${esc(m.text)}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button><span class="time">${time}</span></div>`;
 }
 async function refreshPrivateMessages() {
   if (!privateToken) return;

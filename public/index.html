@@ -80,6 +80,7 @@
           <button id="chatRingBtn" class="btn primary">📞 صوني</button>
           <button id="chatBlockBtn" class="btn danger small">بلوكي</button>
         </div>
+        <p class="note">اضغطي على أي رسالة مكتوبة باش تسمعيها 🔊</p>
         <div id="messages" class="messages"></div>
         <div class="composer">
           <input id="msgInput" type="text" placeholder="كتب رسالة..." maxlength="2000">
@@ -119,8 +120,9 @@
 
         <label class="field">حجم الخط
           <select id="setFontSize">
+            <option value="small" selected>صغير</option>
             <option value="normal">عادي</option>
-            <option value="big" selected>كبير</option>
+            <option value="big">كبير</option>
             <option value="huge">كبير بزاف</option>
           </select>
         </label>
@@ -189,7 +191,7 @@
           <button id="privateSendBtn" class="wa-round-btn hidden" title="صيفط">➤</button>
           <button id="privateTalkBtn" class="wa-round-btn" title="اضغط مطولاً باش تهضر">🎙️</button>
         </div>
-        <p class="wa-note">اضغط مطولاً على الميكروفون باش تصيفط صوتك. الرنين كيعلمني وكنجاوبك هنا، ماشي مكالمة مباشرة.</p>
+        <p class="wa-note">اضغط مطولاً على الميكروفون باش تصيفط صوتك، واضغطي على أي رسالة مكتوبة باش تسمعيها 🔊. الرنين كيعلمني وكنجاوبك هنا، ماشي مكالمة مباشرة.</p>
       </div>
     </section>
 
