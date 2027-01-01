@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS close_friends(user_id TEXT NOT NULL,friend_id TEXT NO
 CREATE TABLE IF NOT EXISTS highlights(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,type TEXT NOT NULL,text TEXT DEFAULT '',audio_file TEXT,photo_file TEXT,created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS follows(user_id TEXT NOT NULL,follow_id TEXT NOT NULL,PRIMARY KEY(user_id,follow_id));
 CREATE TABLE IF NOT EXISTS chat_settings(pair_key TEXT PRIMARY KEY,disappear_ms INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NULL,option_idx INTEGER NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(post_id,user_id));
 `);
 // ترحيل آمن لقاعدة موجودة: أعمدة الصوت والرنين في المحادثة الخاصة
 {
@@ -110,7 +111,7 @@ CREATE TABLE IF NOT EXISTS chat_settings(pair_key TEXT PRIMARY KEY,disappear_ms 
   addCol('statuses','audience','TEXT'); addCol('videos','filter','TEXT');
   addCol('users','last_seen','INTEGER'); addCol('video_likes','reaction','TEXT');
   addCol('videos','page','TEXT'); addCol('posts','page','TEXT');
-  addCol('videos','visibility','TEXT'); addCol('posts','visibility','TEXT');
+  addCol('videos','visibility','TEXT'); addCol('posts','visibility','TEXT'); addCol('posts','poll','TEXT');
 }
 
 const id = () => crypto.randomUUID();
@@ -357,7 +358,12 @@ function notify(userId, type, text, refId) {
 const canSeePost = (me, post) => !!post && (!me ? post.visibility === 'public'
   : post.user_id === me.id || (!isBlocked(me.id, post.user_id) &&
     (post.visibility === 'public' || areFriends(me.id, post.user_id))));
-const postOut = (post, meId, guest = false) => ({ id: post.id, page: post.page || 'facebook', visibility: post.visibility || 'friends', user: pubSafe(getUser(post.user_id), meId), text: post.text,
+const pollOut = (post, meId) => { let opts=[]; try { opts = JSON.parse(post.poll || '[]'); } catch {} if (!Array.isArray(opts) || opts.length < 2) return null;
+  const counts = db.prepare('SELECT option_idx, COUNT(*) AS n FROM poll_votes WHERE post_id=? GROUP BY option_idx').all(post.id);
+  const total = counts.reduce((s,c)=>s+c.n,0);
+  const mine = meId ? db.prepare('SELECT option_idx FROM poll_votes WHERE post_id=? AND user_id=?').get(post.id, meId) : null;
+  return { options: opts.map((t,i)=>{ const n=(counts.find(c=>c.option_idx===i)||{}).n||0; return { text:t, votes:n, pct: total?Math.round(n*100/total):0 }; }), total, myVote: mine?mine.option_idx:null }; };
+const postOut = (post, meId, guest = false) => ({ id: post.id, page: post.page || 'facebook', visibility: post.visibility || 'friends', user: pubSafe(getUser(post.user_id), meId), text: post.text, poll: pollOut(post, guest?null:meId),
   photoUrl: post.photo_file ? (guest ? `/api/guest/posts/${post.id}/photo` : `/api/posts/${post.id}/photo`) : null, sharedFrom: post.shared_from || null,
   createdAt: post.created_at,
   reactions: db.prepare('SELECT reaction, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY reaction').all(post.id),
@@ -1156,7 +1162,7 @@ async function handleApi(req, res, url) {
         file: '', mime: body.mime, duration: dur, created_at: now() };
       v.file = `video-${v.id}.${ext}`;
       fs.writeFileSync(path.join(DATA_DIR, 'videos', v.file), buf);
-      v.filter = ['warm','cool','bw','vivid'].includes(body.filter) ? body.filter : 'none';
+      v.filter = ['warm','cool','bw','vivid','sunset','rose','gold','night','soft','vintage'].includes(body.filter) ? body.filter : 'none';
       v.page = normPage(body.page, 'tiktok');
       v.visibility = normVisibility(body.visibility);
       db.prepare('INSERT INTO videos(id,user_id,caption,file,mime,duration,created_at,filter,page,visibility) VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -1260,11 +1266,17 @@ async function handleApi(req, res, url) {
         if (saved.error) return json(res, 400, { error: saved.error });
         photoFile = saved.photo_file;
       }
-      if (!text && !photoFile) return json(res, 400, { error: 'المنشور خاوي' });
-      const post = { id: id(), user_id: me.id, text, photo_file: photoFile,
+      let poll = null;
+      if (body.poll && Array.isArray(body.poll.options)) {
+        const opts = [...new Set(body.poll.options.map((o)=>String(o||'').trim().slice(0,80)).filter(Boolean))];
+        if (opts.length < 2 || opts.length > 4) return json(res, 400, { error: 'الاستطلاع خاصو من جوج حتى لربعة ديال الاختيارات' });
+        poll = JSON.stringify(opts);
+      }
+      if (!text && !photoFile) return json(res, 400, { error: poll ? 'كتب سؤال الاستطلاع' : 'المنشور خاوي' });
+      const post = { id: id(), user_id: me.id, text, photo_file: photoFile, poll,
         shared_from: null, created_at: now(), page: normPage(body.page, 'facebook'), visibility: normVisibility(body.visibility) };
-      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility) VALUES (?,?,?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at, post.page, post.visibility);
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility,poll) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, null, post.created_at, post.page, post.visibility, post.poll);
       for (const uid of friendIds(me.id))
         if (!isBlocked(me.id, uid)) sendTo(uid, { type: 'post-new', post: postOut(post, uid), from: pub(me) });
       return json(res, 201, { post: postOut(post, me.id) });
@@ -1325,10 +1337,24 @@ async function handleApi(req, res, url) {
       const orig = db.prepare('SELECT * FROM posts WHERE id=?').get(postShare[1]);
       if (!canSeePost(me, orig)) return json(res, 404, { error: 'ما كاينش' });
       const post = { id: id(), user_id: me.id, text: orig.text, photo_file: orig.photo_file,
-        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now(), page: orig.page || 'facebook', visibility: orig.visibility || 'friends' };
-      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility) VALUES (?,?,?,?,?,?,?,?)')
-        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at, post.page, post.visibility);
+        shared_from: (getUser(orig.user_id) || {}).name || '', created_at: now(), page: orig.page || 'facebook', visibility: orig.visibility || 'friends', poll: orig.poll || null };
+      db.prepare('INSERT INTO posts(id,user_id,text,photo_file,shared_from,created_at,page,visibility,poll) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(post.id, post.user_id, post.text, post.photo_file, post.shared_from, post.created_at, post.page, post.visibility, post.poll);
       return json(res, 201, { post: postOut(post, me.id) });
+    }
+    const postVote = route.match(/^posts\/([\w-]+)\/vote$/);
+    if (postVote && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const post = db.prepare('SELECT * FROM posts WHERE id=?').get(postVote[1]);
+      if (!canSeePost(me, post) || !pollOut(post, me.id)) return json(res, 404, { error: 'ما كاينش استطلاع' });
+      const idx = Number(body.option);
+      const opts = JSON.parse(post.poll);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) return json(res, 400, { error: 'اختيار ما صحيحش' });
+      if (db.prepare('SELECT 1 FROM poll_votes WHERE post_id=? AND user_id=?').get(post.id, me.id))
+        return json(res, 409, { error: 'صوتي مرة وحدة صافي 📊', post: postOut(post, me.id) });
+      db.prepare('INSERT INTO poll_votes VALUES (?,?,?,?)').run(post.id, me.id, idx, now());
+      if (post.user_id !== me.id) notify(post.user_id, 'poll-vote', `${me.name} صوتات في الاستطلاع ديالك 📊`, post.id);
+      return json(res, 200, { post: postOut(post, me.id) });
     }
     const postDel = route.match(/^posts\/([\w-]+)$/);
     if (postDel && req.method === 'DELETE') {
@@ -1336,6 +1362,7 @@ async function handleApi(req, res, url) {
       if (!post || post.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
       db.prepare('DELETE FROM post_reactions WHERE post_id=?').run(post.id);
       db.prepare('DELETE FROM post_comments WHERE post_id=?').run(post.id);
+      db.prepare('DELETE FROM poll_votes WHERE post_id=?').run(post.id);
       db.prepare('DELETE FROM posts WHERE id=?').run(post.id);
       return json(res, 200, { ok: true });
     }

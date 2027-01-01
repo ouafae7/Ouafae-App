@@ -20,6 +20,7 @@ function postHtml(post) {
       <button class="btn small icon-only" data-profile="${post.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button></div>
     ${post.text ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(post.text)}</span><button class="speak-btn" title="اسمع المنشور" data-speak="اسمع المنشور">🔊</button></p>` : ''}
     ${post.photoUrl ? `<img class="post-photo" src="${post.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة المنشور">` : ''}
+    ${post.poll ? `<div class="poll-box">${post.poll.options.map((o,i)=>`<button class="poll-opt ${post.poll.myVote===i?'mine':''}" data-pollvote="${post.id}:${i}" ${window.guestMode?'disabled':''} aria-label="${esc(o.text)}"><span class="poll-bar" style="width:${o.pct}%"></span><span>${post.poll.myVote===i?'✅ ':''}${esc(o.text)} · ${o.pct}% (${o.votes})</span></button>`).join('')}<p class="note">📊 ${post.poll.total} صوت${window.guestMode?' · دخلي بحسابك باش تصوتي':post.poll.myVote!==null?' · صوتي صافي':''}</p></div>` : ''}
     <div class="reel-actions">
       <button data-postreact="${post.id}">${post.myReaction || '❤️'} ${reacts}</button>
       <button data-postcomments="${post.id}">💬 ${post.comments}</button>
@@ -36,10 +37,22 @@ async function publishPost(payload) {
     toast('تنشر المنشور 📝'); guideSpeak('تنشر المنشور ديالك', true); loadPosts();
   } catch (e) { toast(e.message); }
 }
+const pollToggleBtn = $('#pollToggleBtn');
+if (pollToggleBtn) pollToggleBtn.addEventListener('click', () => {
+  $('#pollInputs').classList.toggle('hidden'); guideSpeak('استطلاع رأي: كتبي السؤال والاختيارات', true);
+});
 $('#postTextBtn').addEventListener('click', () => {
   const text = $('#postTextInput').value.trim();
   if (!text) return toast('كتب المنشور أولاً');
-  $('#postTextInput').value = ''; publishPost({ text });
+  const payload = { text };
+  if (!$('#pollInputs').classList.contains('hidden')) {
+    const options = [...document.querySelectorAll('#pollInputs input')].map((i)=>i.value.trim()).filter(Boolean);
+    if (options.length < 2) return toast('الاستطلاع خاصو جوج اختيارات على الأقل 📊');
+    payload.poll = { options };
+    document.querySelectorAll('#pollInputs input').forEach((i)=>i.value='');
+    $('#pollInputs').classList.add('hidden');
+  }
+  $('#postTextInput').value = ''; publishPost(payload);
 });
 $('#postPhotoInput').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = '';
@@ -231,6 +244,13 @@ document.addEventListener('click', async (e) => {
       const text = input.value.trim(); if (!text) return;
       await api(`/api/posts/${b.dataset.postcommentSend}/comments`, { method:'POST', body: JSON.stringify({ text }) });
       loadPosts();
+    } else if (b.dataset.pollvote) {
+      if (window.guestMode) return toast('دخلي بحسابك باش تصوتي 📊');
+      const [pid, idx] = b.dataset.pollvote.split(':');
+      try { await api(`/api/posts/${pid}/vote`, { method:'POST', body: JSON.stringify({ option:Number(idx) }) });
+        toast('تصوّت 📊'); guideSpeak('تسجل الصوت ديالك', true);
+      } catch (err) { toast(err.message); }
+      loadPosts(); if (window.loadPagePosts) ['tiktok','instagram','youtube','facebook'].forEach((p)=>loadPagePosts(p));
     } else if (b.dataset.rsvp) {
       const [id, rsvp] = b.dataset.rsvp.split(':');
       await api(`/api/events/${id}/rsvp`, { method:'POST', body: JSON.stringify({ rsvp }) });
@@ -417,3 +437,27 @@ document.querySelectorAll('[data-page-post]').forEach((b) => b.addEventListener(
     loadPagePosts(page); if (page === 'facebook') loadPosts();
   } catch (e) { toast(e.message); }
 }));
+
+// استطلاع في منشورات كل صفحة 📊
+document.querySelectorAll('[data-page-post]').forEach((b) => {
+  const pb = document.createElement('button');
+  pb.className = 'btn primary small icon-only'; pb.textContent = '📊';
+  pb.title = 'استطلاع رأي'; pb.setAttribute('aria-label','استطلاع رأي'); pb.dataset.speak = 'استطلاع رأي';
+  b.after(pb);
+  pb.addEventListener('click', async () => {
+    const page = b.dataset.pagePost;
+    const input = b.parentElement.querySelector('input[type="text"]');
+    const text = input ? input.value.trim() : '';
+    if (!text) return toast('كتبي سؤال الاستطلاع أولاً 📊');
+    const raw = prompt('كتبي الاختيارات مفصولة بفاصلة، من جوج حتى لربعة:');
+    if (!raw) return;
+    const options = raw.split(/[,،]/).map((x)=>x.trim()).filter(Boolean).slice(0,4);
+    if (options.length < 2) return toast('خاص جوج اختيارات على الأقل 📊');
+    try {
+      const visEl = document.querySelector(`[data-page-visibility="${page}"]`);
+      await api('/api/posts', { method:'POST', body: JSON.stringify({ text, page, poll:{options}, visibility:(visEl||{}).value||'friends' }) });
+      if (input) input.value=''; toast('تنشر الاستطلاع 📊'); guideSpeak('تنشر الاستطلاع ديالك', true);
+      loadPagePosts(page); if (page==='facebook') loadPosts();
+    } catch (e) { toast(e.message); }
+  });
+});

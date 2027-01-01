@@ -36,7 +36,16 @@ check('section video areas', ['youtube','tiktok','facebook','instagram'].every((
 check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('aria-label="فيديوهات فيسبوك'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v22 + platforms cached', sw.includes("wafaa-v22") && sw.includes('/platforms.js'));
+check('sw v24 + platforms cached', sw.includes("wafaa-v24") && sw.includes('/platforms.js'));
+check('per-page icon bars all platforms', ['whatsapp','facebook','tiktok','instagram','youtube','google'].every((k)=>html.includes(`data-icon-bar="${k}"`)));
+check('facebook all icons', ['🏠','🛍️','📄','📅','💾','🎥'].every((i)=>html.includes(i)) && html.includes('facebook.com/marketplace/') && html.includes('facebook.com/pages/'));
+check('tiktok all icons', ['🎵','❤️','🔴'].every((i)=>html.includes(i)) && html.includes('tiktok.com/live'));
+check('youtube all icons', html.includes('youtube.com/shorts') && html.includes('youtube.com/live') && html.includes('📚'));
+check('instagram all icons', html.includes('data-icon-bar="instagram"') && html.includes('الستوري'));
+check('whatsapp all icons', html.includes('data-icon-bar="whatsapp"') && html.includes('data-shortcut="call:video"'));
+check('google maps translate gmail', html.includes('google.com/maps') && html.includes('mail.google.com') && html.includes('data-shortcut="translator"'));
+check('icon bars wired + guest-hide', app.includes('data-shortcut') && html.includes('data-guest-hide') && readFileSync(new URL('../public/style.css', import.meta.url),'utf8').includes('.page-icon-bar'));
+check('external icons labeled login', (html.match(/قد يطلب تسجيل الدخول/g)||[]).length >= 8);
 check('no games added', !html.includes('ألعاب 🎮'));
 check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
 check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));

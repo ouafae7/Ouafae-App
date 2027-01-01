@@ -77,15 +77,31 @@
         <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️</button>
       </div>
       <div class="page-dots" id="pageDots"></div>
+      <div class="voice-cmd-row">
+        <button id="voiceCmdBtn" aria-label="هضري مع التطبيق" title="هضري مع التطبيق" data-speak="هضري مع التطبيق">🎙️</button>
+        <p class="note" id="voiceCmdHint">اضغطي وهضري: «واتساب»، «فيسبوك»، «المفضلة»، «الحالات»…</p>
+      </div>
     </div>
         <section id="tab-home" class="tab">
       <div class="card">
         <h2 class="page-title icon-only-title" aria-label="فيسبوك" title="فيسبوك" data-speak="فيسبوك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-facebook"></use></svg></h2>
-        <div class="platform-actions">
-          <button class="btn small icon-only" data-goto-tab="code" aria-label="زيدي صديق" title="زيدي صديق" data-speak="زيدي صديق">➕👤</button>
-          <button class="btn small icon-only" data-goto-page="2" aria-label="الفيديوهات" title="الفيديوهات" data-speak="الفيديوهات"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></button>
-          <button class="btn small icon-only" id="fbProfileBtn" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي">👤</button>
-          <button class="btn small icon-only" id="fbNotifBtn" aria-label="الإشعارات" title="الإشعارات" data-speak="الإشعارات">🔔</button>
+        <div class="page-icon-bar" data-icon-bar="facebook">
+          <button data-shortcut="scroll:postsFeed" aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
+          <button data-shortcut="scroll:friendsList" aria-label="الأصدقاء" title="الأصدقاء" data-speak="الأصدقاء" data-guest-hide>👥</button>
+          <button data-shortcut="scroll:fbReels" aria-label="الفيديوهات والريلز" title="الفيديوهات والريلز" data-speak="الفيديوهات والريلز">🎬</button>
+          <a class="ext" href="https://www.facebook.com/marketplace/" target="_blank" rel="noopener" aria-label="السوق، كيتحل في فيسبوك وقد يطلب تسجيل الدخول" title="السوق ↗ · قد يطلب تسجيل الدخول" data-speak="السوق">🛍️</a>
+          <button id="fbNotifBtn" aria-label="الإشعارات" title="الإشعارات" data-speak="الإشعارات" data-guest-hide>🔔</button>
+          <button id="fbProfileBtn" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي" data-guest-hide>👤</button>
+          <a class="ext" href="https://www.facebook.com/pages/" target="_blank" rel="noopener" aria-label="الصفحات، كيتحل في فيسبوك وقد يطلب تسجيل الدخول" title="الصفحات ↗ · قد يطلب تسجيل الدخول" data-speak="الصفحات">📄</a>
+          <button data-shortcut="scroll:eventsList" aria-label="المناسبات" title="المناسبات" data-speak="المناسبات" data-guest-hide>📅</button>
+          <button data-shortcut="scroll:memoriesBox" aria-label="الذكريات" title="الذكريات" data-speak="الذكريات" data-guest-hide>⏰</button>
+          <button data-shortcut="scroll:savedVideosList" aria-label="المحفوظة" title="المحفوظة" data-speak="المحفوظة" data-guest-hide>💾</button>
+          <button data-shortcut="scroll:statusStrip" aria-label="الحالات" title="الحالات" data-speak="الحالات" data-guest-hide>⭕</button>
+          <button data-shortcut="focus:postTextInput" aria-label="منشور جديد" title="منشور جديد" data-speak="منشور جديد" data-guest-hide>➕</button>
+          <button data-shortcut="click:postPhotoInput" aria-label="صورة" title="صورة" data-speak="صورة" data-guest-hide>📷</button>
+          <button data-shortcut="click:fbVideoUploadInput" aria-label="فيديو مباشر ولا جديد" title="فيديو مباشر ولا جديد" data-speak="فيديو جديد" data-guest-hide>🎥</button>
+          <a class="ext" href="https://www.facebook.com/search/top/?q=" target="_blank" rel="noopener" aria-label="البحث، كيتحل في فيسبوك وقد يطلب تسجيل الدخول" title="البحث ↗ · قد يطلب تسجيل الدخول" data-speak="البحث">🔍</a>
+          <button data-goto-tab="code" aria-label="زيدي صديق" title="زيدي صديق" data-speak="زيدي صديق" data-guest-hide>➕👤</button>
         </div>
       </div>
       <div class="card">
@@ -117,6 +133,13 @@
           <button id="postTextBtn" class="btn primary small">➤</button>
           <select id="postVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
           <label class="btn small">📷<input id="postPhotoInput" type="file" accept="image/*" class="hidden"></label>
+          <button id="pollToggleBtn" class="btn small icon-only" aria-label="استطلاع رأي" title="استطلاع رأي" data-speak="استطلاع رأي">📊</button>
+        </div>
+        <div id="pollInputs" class="poll-inputs hidden">
+          <input type="text" maxlength="80" placeholder="الاختيار الأول">
+          <input type="text" maxlength="80" placeholder="الاختيار الثاني">
+          <input type="text" maxlength="80" placeholder="الاختيار الثالث (اختياري)">
+          <input type="text" maxlength="80" placeholder="الاختيار الرابع (اختياري)">
         </div>
         <div id="postsFeed"><p class="note">ما كاين حتى منشور دابا.</p></div>
       </div>
@@ -156,7 +179,20 @@
     </section>
 
     <section id="tab-chat" class="tab hidden">
-      <div class="card"><h2 class="page-title icon-only-title" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></h2></div>
+      <div class="card"><h2 class="page-title icon-only-title" aria-label="واتساب" title="واتساب" data-speak="واتساب"><svg class="app-icon big" aria-hidden="true"><use href="#icon-whatsapp"></use></svg></h2>
+        <div class="page-icon-bar" data-icon-bar="whatsapp">
+          <button data-shortcut="scroll:chatFriendsList" aria-label="المحادثات" title="المحادثات" data-speak="المحادثات">💬</button>
+          <button data-shortcut="scroll:groupsList" aria-label="المجموعات" title="المجموعات" data-speak="المجموعات">👥</button>
+          <button data-shortcut="call:voice" aria-label="المكالمات" title="المكالمات" data-speak="المكالمات">📞</button>
+          <button data-shortcut="call:video" aria-label="مكالمات الفيديو" title="مكالمات الفيديو" data-speak="مكالمات الفيديو">📹</button>
+          <button data-shortcut="page-scroll:1:statusStrip" aria-label="الحالات" title="الحالات" data-speak="الحالات">⭕</button>
+          <button data-shortcut="page-scroll:1:favoritesList" aria-label="المفضلة" title="المفضلة" data-speak="المفضلة">⭐</button>
+          <button data-shortcut="wa-search" aria-label="البحث" title="البحث" data-speak="البحث">🔍</button>
+          <button data-goto-tab="code" aria-label="محادثة ولا صديق جديد" title="محادثة ولا صديق جديد" data-speak="صديق جديد">➕</button>
+          <button data-shortcut="scroll:chatFriendsList" aria-label="الفوكال، اختار صديق باش تهضر" title="الفوكال" data-speak="الفوكال">🎙️</button>
+          <button data-shortcut="wa-camera" aria-label="الكاميرا والصورة" title="الكاميرا والصورة" data-speak="الكاميرا">📷</button>
+        </div>
+      </div>
       <div class="card">
         <h2 class="icon-only-title" aria-label="المحادثات" title="المحادثات" data-speak="المحادثات">💬</h2>
         <div id="chatFriendsList"></div>
@@ -234,6 +270,19 @@
     <section id="tab-videos" class="tab hidden">
       <div class="card">
         <h2 class="page-title icon-only-title" aria-label="تيك توك" title="تيك توك" data-speak="تيك توك"><svg class="app-icon big" aria-hidden="true"><use href="#icon-tiktok"></use></svg></h2>
+        <div class="page-icon-bar" data-icon-bar="tiktok">
+          <button data-shortcut="scroll:videoFeed" aria-label="ليك، الفيديوهات" title="ليك" data-speak="ليك">🏠</button>
+          <button data-shortcut="following" aria-label="اللي كنتابع" title="اللي كنتابع" data-speak="اللي كنتابع" data-guest-hide>👥</button>
+          <button data-shortcut="click:videoUploadInput" aria-label="حط فيديو" title="حط فيديو" data-speak="حط فيديو" data-guest-hide>➕</button>
+          <button data-shortcut="notifications" aria-label="الرسائل والإشعارات" title="الرسائل والإشعارات" data-speak="الإشعارات" data-guest-hide>💬</button>
+          <button data-shortcut="profile" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي" data-guest-hide>👤</button>
+          <button data-shortcut="focus:videoSearchInput" aria-label="البحث" title="البحث" data-speak="البحث">🔍</button>
+          <a class="ext" href="https://www.tiktok.com/search?q=music" target="_blank" rel="noopener" aria-label="الأصوات والموسيقى، كيتحل في تيك توك وقد يطلب تسجيل الدخول" title="الأصوات ↗ · قد يطلب تسجيل الدخول" data-speak="الأصوات والموسيقى">🎵</a>
+          <button data-shortcut="scroll:hashtagsRow" aria-label="الهاشتاغات الرائجة" title="الهاشتاغات الرائجة" data-speak="الهاشتاغات">#️⃣</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="اللي عجبوني" title="اللي عجبوني" data-speak="اللي عجبوني" data-guest-hide>❤️</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="المحفوظة" title="المحفوظة" data-speak="المحفوظة" data-guest-hide>🔖</button>
+          <a class="ext" href="https://www.tiktok.com/live" target="_blank" rel="noopener" aria-label="المباشر، كيتحل في تيك توك وقد يطلب تسجيل الدخول" title="المباشر ↗ · قد يطلب تسجيل الدخول" data-speak="المباشر">🔴</a>
+        </div>
         <div class="video-search">
           <input id="videoSearchInput" type="text" placeholder="🔍 قلب على أي فيديو...">
           <button id="videoSearchBtn" class="btn primary small icon-only" aria-label="بحث" title="بحث" data-speak="بحث">🔍</button>
@@ -251,9 +300,10 @@
           <input id="videoCaptionInput" type="text" maxlength="500" placeholder="كتب عنوان ولا وصف...">
         </label>
         <label class="field">فلتر الفيديو ✨
-          <select id="videoFilter"><option value="none">بلا فلتر</option><option value="warm">دافئ 🌅</option><option value="cool">بارد ❄️</option><option value="bw">أبيض وأسود 🎞️</option><option value="vivid">ألوان قوية 🌈</option></select>
+          <select id="videoFilter"><option value="none">بلا فلتر</option><option value="warm">دافئ 🌅</option><option value="cool">بارد ❄️</option><option value="bw">أبيض وأسود 🎞️</option><option value="vivid">ألوان قوية 🌈</option><option value="sunset">غروب 🌇</option><option value="rose">وردي 🌸</option><option value="gold">ذهبي ✨</option><option value="night">ليلي 🌙</option><option value="soft">ناعم ☁️</option><option value="vintage">قديم 📼</option></select>
         </label>
         <select id="videoVisibility" class="vis-select" aria-label="شكون يشوف"><option value="friends">الأصدقاء 👥</option><option value="public">عام 🌍</option></select>
+        <video id="videoPreview" class="hidden" controls playsinline muted loop></video>
         <label class="btn primary full">🎬➕<input id="videoUploadInput" type="file" accept="video/*" class="hidden"></label>
         <div id="hashtagsRow" class="hashtags-row"></div>
         <h3 class="page-title icon-only-title" aria-label="المنشورات" title="المنشورات" data-speak="المنشورات"><svg class="app-icon" aria-hidden="true"><use href="#icon-tiktok"></use></svg></h3>
@@ -290,11 +340,14 @@
           <input id="platformSearch-google" type="text" placeholder="🔍 قلب في جوجل...">
           <button class="btn primary small" data-platform-search="google">🔍</button>
         </div>
-        <div class="platform-actions">
-          <button class="btn small icon-only" data-google-kind="search" aria-label="بحث" title="بحث" data-speak="بحث">🔍</button>
-          <button class="btn small icon-only" data-google-kind="images" aria-label="صور" title="صور" data-speak="صور">🖼️</button>
-          <button class="btn small icon-only" data-google-kind="videos" aria-label="فيديو" title="فيديو" data-speak="فيديو">🎬</button>
-          <button class="btn small icon-only" data-google-kind="news" aria-label="أخبار" title="أخبار" data-speak="أخبار">📰</button>
+        <div class="page-icon-bar" data-icon-bar="google">
+          <button data-google-kind="search" aria-label="بحث" title="بحث" data-speak="بحث">🔍</button>
+          <button data-google-kind="images" aria-label="صور" title="صور" data-speak="صور">🖼️</button>
+          <button data-google-kind="videos" aria-label="فيديو" title="فيديو" data-speak="فيديو">🎬</button>
+          <button data-google-kind="news" aria-label="أخبار" title="أخبار" data-speak="أخبار">📰</button>
+          <a class="ext" href="https://www.google.com/maps" target="_blank" rel="noopener" aria-label="الخرائط، كيتحل في جوجل" title="الخرائط ↗" data-speak="الخرائط">🗺️</a>
+          <button data-shortcut="translator" aria-label="الترجمة" title="الترجمة" data-speak="الترجمة" data-guest-hide>🌍</button>
+          <a class="ext" href="https://mail.google.com/" target="_blank" rel="noopener" aria-label="جيميل، كيتحل في جوجل وقد يطلب تسجيل الدخول" title="جيميل ↗ · قد يطلب تسجيل الدخول" data-speak="جيميل">📧</a>
         </div>
         <p class="note tiny-note">كيتحل في جوجل ↗</p>
       </div>
@@ -308,6 +361,18 @@
         <div class="video-search">
           <input id="platformSearch-youtube" type="text" placeholder="قلّبي…">
           <button class="btn primary small" data-platform-search="youtube">🔍</button>
+        </div>
+        <div class="page-icon-bar" data-icon-bar="youtube">
+          <button data-shortcut="scroll:platformVideos-youtube" aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
+          <a class="ext" href="https://www.youtube.com/shorts" target="_blank" rel="noopener" aria-label="شورتس، كيتحل في يوتيوب" title="شورتس ↗" data-speak="شورتس">🎬</a>
+          <button data-shortcut="page-video:youtube" aria-label="حط فيديو" title="حط فيديو" data-speak="حط فيديو" data-guest-hide>➕</button>
+          <button data-shortcut="notifications" aria-label="الاشتراكات والإشعارات" title="الاشتراكات والإشعارات" data-speak="الإشعارات" data-guest-hide>🔔</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="المكتبة والمحفوظة" title="المكتبة" data-speak="المكتبة" data-guest-hide>📚</button>
+          <button data-shortcut="profile" aria-label="القناة والملف ديالي" title="القناة ديالي" data-speak="القناة ديالي" data-guest-hide>👤</button>
+          <button data-shortcut="focus:platformSearch-youtube" aria-label="البحث" title="البحث" data-speak="البحث">🔍</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="اللي عجبوني" title="اللي عجبوني" data-speak="اللي عجبوني" data-guest-hide>👍</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="نتفرج من بعد" title="نتفرج من بعد" data-speak="نتفرج من بعد" data-guest-hide>⏰</button>
+          <a class="ext" href="https://www.youtube.com/live" target="_blank" rel="noopener" aria-label="المباشر، كيتحل في يوتيوب" title="المباشر ↗" data-speak="المباشر">🔴</a>
         </div>
         <div class="platform-actions">
           <a class="btn primary icon-action" href="https://www.youtube.com/" target="_blank" rel="noopener" aria-label="فيديوهات يوتيوب، كيتحل في يوتيوب" title="كيتحل في يوتيوب ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-youtube"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
@@ -386,6 +451,17 @@
         <div class="video-search">
           <input id="platformSearch-instagram" type="text" placeholder="قلّبي…">
           <button class="btn primary small" data-platform-search="instagram">🔍</button>
+        </div>
+        <div class="page-icon-bar" data-icon-bar="instagram">
+          <button data-shortcut="scroll:platformVideos-instagram" aria-label="الرئيسية" title="الرئيسية" data-speak="الرئيسية">🏠</button>
+          <a class="ext" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="استكشف، كيتحل في إنستغرام وقد يطلب تسجيل الدخول" title="استكشف ↗ · قد يطلب تسجيل الدخول" data-speak="استكشف">🔍</a>
+          <button data-shortcut="scroll:platformVideos-instagram" aria-label="الريلز" title="الريلز" data-speak="الريلز">🎬</button>
+          <button data-shortcut="focus:pagePostInput-instagram" aria-label="منشور جديد" title="منشور جديد" data-speak="منشور جديد" data-guest-hide>➕</button>
+          <button data-shortcut="page:0" aria-label="الرسائل" title="الرسائل" data-speak="الرسائل" data-guest-hide>💬</button>
+          <button data-shortcut="profile" aria-label="الملف ديالي" title="الملف ديالي" data-speak="الملف ديالي" data-guest-hide>👤</button>
+          <button data-shortcut="page-scroll:1:statusStrip" aria-label="الستوري والحالات" title="الستوري" data-speak="الستوري" data-guest-hide>⭕</button>
+          <button data-shortcut="notifications" aria-label="النشاط والإشعارات" title="النشاط" data-speak="النشاط والإشعارات" data-guest-hide>❤️</button>
+          <button data-shortcut="page-scroll:1:savedVideosList" aria-label="المحفوظة" title="المحفوظة" data-speak="المحفوظة" data-guest-hide>🔖</button>
         </div>
         <div class="platform-actions">
           <a class="btn primary icon-action" href="https://www.instagram.com/explore/" target="_blank" rel="noopener" aria-label="فيديوهات إنستغرام، كيتحل في إنستغرام" title="كيتحل في إنستغرام ↗ · قد يطلب تسجيل الدخول"><svg class="app-icon big" aria-hidden="true"><use href="#icon-instagram"></use></svg><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a>
@@ -563,6 +639,41 @@
         <h2 class="icon-only-title" aria-label="المساعدون" title="المساعدون" data-speak="المساعدون">🤖</h2>
         <p class="note">اختاري مساعد وتهضري معاه بالكتابة ولا بالصوت، وغادي يجاوبك هنا.</p>
         <div id="assistantsList"></div>
+      </div>
+      <div class="card extras-card" id="prayerCard">
+        <h2 class="icon-only-title" aria-label="مواقيت الصلاة والأذكار" title="مواقيت الصلاة والأذكار" data-speak="مواقيت الصلاة والأذكار">📿</h2>
+        <label class="field">المدينة
+          <select id="prayerCity">
+            <option value="Casablanca" selected>الدار البيضاء</option><option value="Rabat">الرباط</option>
+            <option value="Marrakech">مراكش</option><option value="Agadir">أكادير</option><option value="Fes">فاس</option>
+            <option value="Tangier">طنجة</option><option value="Meknes">مكناس</option><option value="Oujda">وجدة</option>
+            <option value="Laayoune">العيون</option><option value="Dakhla">الداخلة</option>
+          </select>
+        </label>
+        <input id="prayerCityManual" type="text" maxlength="60" placeholder="ولا كتبي مدينة أخرى…">
+        <button id="prayerBtn" class="btn primary full icon-only" aria-label="شوفي مواقيت الصلاة" title="شوفي مواقيت الصلاة" data-speak="مواقيت الصلاة">🕌</button>
+        <div id="prayerTimes"><p class="note">اضغطي 🕌 باش تشوفي مواقيت اليوم. خاص الإنترنت، والمصدر Aladhan.</p></div>
+        <div class="extras-links">
+          <button class="btn small" data-adhkar="morning" aria-label="أذكار الصباح" title="أذكار الصباح" data-speak="أذكار الصباح">🌅</button>
+          <button class="btn small" data-adhkar="evening" aria-label="أذكار المساء" title="أذكار المساء" data-speak="أذكار المساء">🌙</button>
+        </div>
+        <div id="adhkarList" class="adhkar-list"></div>
+      </div>
+      <div class="card extras-card" id="radioCard">
+        <h2 class="icon-only-title" aria-label="راديو المغرب" title="راديو المغرب" data-speak="راديو المغرب">📻</h2>
+        <div class="extras-links">
+          <a href="https://snrtlive.ma" target="_blank" rel="noopener" aria-label="إذاعات SNRT، كيتحل برا التطبيق" title="SNRT ↗" data-speak="إذاعات الشركة الوطنية">📻 SNRT ↗</a>
+          <a href="https://www.hitradio.ma" target="_blank" rel="noopener" aria-label="هيت راديو، كيتحل برا التطبيق" title="Hit Radio ↗" data-speak="هيت راديو">🎵 Hit ↗</a>
+          <a href="https://www.radiomars.ma" target="_blank" rel="noopener" aria-label="راديو مارس، كيتحل برا التطبيق" title="Radio Mars ↗" data-speak="راديو مارس">⚽ Mars ↗</a>
+        </div>
+        <p class="note tiny-note">كيتحل في موقع الإذاعة ↗ · خاص الإنترنت</p>
+      </div>
+      <div class="card extras-card" id="kidsCard">
+        <h2 class="icon-only-title" aria-label="الأطفال" title="الأطفال" data-speak="الأطفال">🧒</h2>
+        <div class="extras-links">
+          <a href="https://muse.ai/s/ktb-ltfl-xkxz76qxp4xg2xwxm/290xlUYWpVKe4AtstXHVKqDlIueGqhd7Y6UCmCUH5d4" target="_blank" rel="noopener" aria-label="كتاب الطفل، كيتحل برا التطبيق" title="كتاب الطفل ↗" data-speak="كتاب الطفل">📖 كتاب الطفل ↗</a>
+          <a href="https://muse.ai/s/mshf-l-tfl-uc76s6xvxpxv6xm/ZkYlhwL2bCoc6DaSb9sEp1c_nPpgvRLrYdXlYTHyNmE" target="_blank" rel="noopener" aria-label="مصحف الأطفال، كيتحل برا التطبيق" title="مصحف الأطفال ↗" data-speak="مصحف الأطفال">📿 مصحف الأطفال ↗</a>
+        </div>
       </div>
       <div id="assistantChatBox" class="wa-chat hidden">
         <div class="wa-head">

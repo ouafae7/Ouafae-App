@@ -195,12 +195,44 @@ document.querySelectorAll('[data-goto-page]').forEach((b) => b.addEventListener(
 document.querySelectorAll('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.gotoTab, true); guideSpeak('زيدي صديق بالكود', true); }));
 const fbProfileBtn = $('#fbProfileBtn'); if (fbProfileBtn) fbProfileBtn.addEventListener('click', () => $('#myProfileBtn').click());
 const fbNotifBtn = $('#fbNotifBtn'); if (fbNotifBtn) fbNotifBtn.addEventListener('click', () => $('#notifBtn').click());
+// شريط أيقونات كل منصة: كل أيقونة كتوصل لخدمة حقيقية في التطبيق
+function shortcutScroll(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior:'smooth', block:'start' }); }
+document.querySelectorAll('[data-shortcut]').forEach((b) => b.addEventListener('click', () => {
+  if (window.guestMode && b.hasAttribute('data-guest-hide')) return;
+  const [kind, arg, arg2] = b.dataset.shortcut.split(':');
+  if (b.dataset.speak) guideSpeak(b.dataset.speak, true);
+  if (kind === 'scroll') shortcutScroll(arg);
+  else if (kind === 'focus') { const el = document.getElementById(arg); if (el) { el.scrollIntoView({ behavior:'smooth', block:'center' }); el.focus(); } }
+  else if (kind === 'click') { const el = document.getElementById(arg); if (el) el.click(); }
+  else if (kind === 'page') showPage(Number(arg));
+  else if (kind === 'page-scroll') { showPage(Number(arg), true); setTimeout(() => shortcutScroll(arg2), 80); }
+  else if (kind === 'page-video') { const el = document.querySelector(`[data-page-video="${arg}"]`); if (el) el.click(); }
+  else if (kind === 'notifications') $('#notifBtn').click();
+  else if (kind === 'profile') $('#myProfileBtn').click();
+  else if (kind === 'following') { const t = document.querySelector('[data-vsource="app"]'); if (t) t.click(); shortcutScroll('videoFeed'); }
+  else if (kind === 'translator') { showPage(6, true); setTimeout(() => { const t = document.querySelector('[data-assistant="translator"]'); if (t) t.click(); }, 80); }
+  else if (kind === 'call') {
+    const box = $('#chatBox');
+    if (box && !box.classList.contains('hidden')) $(arg === 'video' ? '#chatVideoCallBtn' : '#chatCallBtn').click();
+    else { shortcutScroll('chatFriendsList'); toast('📞 اختار صديق من المحادثات باش تعيط ليه'); }
+  }
+  else if (kind === 'wa-search') {
+    const box = $('#chatBox');
+    if (box && !box.classList.contains('hidden')) { const el = $('#chatSearchInput'); el.scrollIntoView({ behavior:'smooth', block:'center' }); el.focus(); }
+    else shortcutScroll('chatFriendsList');
+  }
+  else if (kind === 'wa-camera') {
+    const box = $('#chatBox');
+    if (box && !box.classList.contains('hidden')) $('#chatPhotoInput').click();
+    else { showTab('code', true); setTimeout(() => shortcutScroll('scanBtn'), 80); }
+  }
+}));
 // تقليب الصفحات بالصبع
 let touchStartX = null, touchStartY = null;
 const mainUiEl = $('#mainUi');
 if (mainUiEl) {
   mainUiEl.addEventListener('touchstart', (e) => {
-    if (e.target.closest('input,textarea,select,video,.page-tabs,.platform-tabs,.status-strip,.video-source-tabs')) { touchStartX = null; return; }
+    if (e.target.closest('input,textarea,select,video,.page-tabs,.platform-tabs,.status-strip,.video-source-tabs,.page-icon-bar')) { touchStartX = null; return; }
     touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
   }, { passive: true });
   mainUiEl.addEventListener('touchend', (e) => {
@@ -1739,3 +1771,95 @@ document.addEventListener('click', (e) => {
 }, true);
 document.querySelectorAll('.icon-only-title').forEach((el) =>
   el.addEventListener('click', () => speakText(el.dataset.speak || el.title)));
+
+// ---------- اقتراحات وفاء: أوامر صوتية، صلاة وأذكار، فلاتر ----------
+(function extrasV24() {
+  // 1) أوامر صوتية 🎙️
+  const COMMANDS = [
+    [/واتساب|المحادثات|الأصدقاء/, () => showPage(0)],
+    [/فيسبوك/, () => showPage(1)],
+    [/تيك ?توك|الفيديوهات|الريلز/, () => showPage(2)],
+    [/انستغرام|إنستغرام/, () => showPage(3)],
+    [/يوتيوب/, () => showPage(4)],
+    [/جوجل|البحث/, () => showPage(5)],
+    [/المساعدون|المساعدين/, () => showPage(6)],
+    [/الإعدادات|الاعدادات/, () => showPage(7)],
+    [/المفضلة/, () => { showPage(1, true); setTimeout(() => shortcutScroll('favoritesList'), 80); guideSpeak('المفضلة', true); }],
+    [/الحالات|الستوري/, () => { showPage(1, true); setTimeout(() => shortcutScroll('statusStrip'), 80); guideSpeak('الحالات', true); }],
+    [/الصلاة|الأذكار|الاذكار/, () => { showPage(6, true); setTimeout(() => shortcutScroll('prayerCard'), 80); guideSpeak('مواقيت الصلاة والأذكار', true); }],
+    [/الراديو|الإذاعة/, () => { showPage(6, true); setTimeout(() => shortcutScroll('radioCard'), 80); guideSpeak('راديو المغرب', true); }],
+    [/الأطفال|الاطفال|كتاب الطفل/, () => { showPage(6, true); setTimeout(() => shortcutScroll('kidsCard'), 80); guideSpeak('الأطفال', true); }],
+    [/الإشعارات|الاشعارات/, () => $('#notifBtn').click()],
+  ];
+  window.voiceCommand = (text) => {
+    const t = String(text || '');
+    for (const [re, fn] of COMMANDS) if (re.test(t)) { fn(); return true; }
+    return false;
+  };
+  const vcBtn = $('#voiceCmdBtn');
+  if (vcBtn) vcBtn.addEventListener('click', () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('🎙️ هاد الهاتف ما كيدعمش الأوامر الصوتية'); guideSpeak('هاد الهاتف ما كيدعمش الأوامر الصوتية، قلبي الصفحات بصبعك', true); return; }
+    const rec = new SR(); rec.lang = 'ar-MA'; rec.interimResults = false; rec.maxAlternatives = 3;
+    vcBtn.classList.add('listening'); $('#voiceCmdHint').textContent = 'كنسمعك… هضري دابا 🎙️';
+    rec.onresult = (e) => {
+      const alts = [...e.results[0]].map((a) => a.transcript);
+      if (!alts.some((a) => window.voiceCommand(a))) {
+        toast('ما فهمتش، عاودي: واتساب، فيسبوك، المفضلة…');
+        guideSpeak('ما فهمتش، عاودي قولي اسم الصفحة', true);
+      }
+    };
+    rec.onerror = () => { toast('🎙️ ما تسمعش الصوت، عاودي المحاولة'); };
+    rec.onend = () => { vcBtn.classList.remove('listening'); $('#voiceCmdHint').textContent = 'اضغطي وهضري: «واتساب»، «فيسبوك»، «المفضلة»، «الحالات»…'; };
+    try { rec.start(); } catch { vcBtn.classList.remove('listening'); }
+  });
+
+  // 2) مواقيت الصلاة (Aladhan) + الأذكار
+  const PRAYERS = [['Fajr','الفجر 🌅'],['Sunrise','الشروق ☀️'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب 🌇'],['Isha','العشاء 🌙']];
+  const prayerBtn = $('#prayerBtn');
+  if (prayerBtn) prayerBtn.addEventListener('click', async () => {
+    const city = ($('#prayerCityManual').value.trim() || $('#prayerCity').value);
+    const box = $('#prayerTimes'); box.innerHTML = '<p class="note">كنجيب المواقيت… 🕌</p>';
+    try {
+      const r = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=Morocco&method=21`);
+      const d = await r.json();
+      if (!d || !d.data || !d.data.timings) throw new Error('no data');
+      const t = d.data.timings;
+      box.innerHTML = `<div class="prayer-grid">${PRAYERS.map(([k,n]) =>
+        `<div><span class="bubble" style="max-width:100%"><span class="msg-text">${n} ${String(t[k]||'').slice(0,5)}</span><button class="speak-btn" title="اسمع" data-speak="اسمع">🔊</button></span></div>`).join('')}</div>
+        <p class="note tiny-note">المصدر: Aladhan · ${esc(city)}</p>`;
+      guideSpeak(`مواقيت الصلاة في ${city}: الفجر ${String(t.Fajr).slice(0,5)}، الظهر ${String(t.Dhuhr).slice(0,5)}، العصر ${String(t.Asr).slice(0,5)}، المغرب ${String(t.Maghrib).slice(0,5)}، العشاء ${String(t.Isha).slice(0,5)}`, true);
+    } catch {
+      box.innerHTML = '<p class="note">⚠️ ما قدرناش نجيبو المواقيت دابا، تأكدي من الإنترنت وعاودي المحاولة.</p>';
+      guideSpeak('ما قدرناش نجيبو المواقيت، تأكدي من الإنترنت', true);
+    }
+  });
+  const ADHKAR = {
+    morning: ['أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
+      'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور',
+      'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد صلى الله عليه وسلم نبياً',
+      'سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته',
+      'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',
+      'اللهم إني أسألك علماً نافعاً، ورزقاً طيباً، وعملاً متقبلاً'],
+    evening: ['أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
+      'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير',
+      'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد صلى الله عليه وسلم نبياً',
+      'أعوذ بكلمات الله التامات من شر ما خلق',
+      'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',
+      'سبحان الله وبحمده، مائة مرة'],
+  };
+  document.querySelectorAll('[data-adhkar]').forEach((b) => b.addEventListener('click', () => {
+    const list = ADHKAR[b.dataset.adhkar] || [];
+    $('#adhkarList').innerHTML = list.map((t) =>
+      `<span class="bubble" style="max-width:100%"><span class="msg-text">📿 ${esc(t)}</span><button class="speak-btn" title="اسمع الذكر" data-speak="اسمع الذكر">🔊</button></span>`).join('');
+    guideSpeak(b.dataset.adhkar === 'morning' ? 'أذكار الصباح' : 'أذكار المساء', true);
+  }));
+
+  // 6) معاينة فلتر الفيديو قبل النشر
+  const vf = $('#videoFilter'), vp = $('#videoPreview'), vu = $('#videoUploadInput');
+  if (vf && vp) vf.addEventListener('change', () => { vp.className = 'vfilter-' + vf.value; });
+  if (vu && vp) vu.addEventListener('change', () => {
+    const file = vu.files[0];
+    if (file) { vp.src = URL.createObjectURL(file); vp.classList.remove('hidden'); vp.className = 'vfilter-' + (vf ? vf.value : 'none'); vp.play().catch(()=>{}); }
+  }, true);
+})();
