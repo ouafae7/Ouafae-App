@@ -64,7 +64,7 @@ const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'
 const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 check('خانة كلمة السر في تسجيل الدخول', html.includes('id="passwordInput"') && html.includes('كلمة السر 🔑'));
 check('كلمة السر في الإعدادات', html.includes('id="savePasswordBtn"') && app.includes('/api/me/password'));
-check('sw + changelog v35', sw.includes('wafaa-v35') && app.includes("APP_VERSION = 'wafaa-v35'"));
+check('sw + changelog v36', sw.includes('wafaa-v36') && app.includes("APP_VERSION = 'wafaa-v36'"));
 check('عدّاد حروف + زر إظهار', html.includes('id="passwordCount"') && html.includes('id="togglePasswordBtn"')
   && app.includes('كتبتي') && app.includes('cleanPw'));
 // كلمة سر عربية طويلة + مسافات لوحة المفاتيح (شكوى وفاء: أكثر من 4 وترفض)
@@ -74,6 +74,26 @@ check('نفس العربية بلا مسافات كتدخل', (await login('عر
 check('عربية غلاطة مرفوضة', (await login('عربية', 'كلمةسرأخرى٩٩٩')).status === 401);
 const long = await login('طويلة', 'a'.repeat(60));
 check('كلمة سر طويلة 60 حرف كتخدم', long.status === 201);
+
+// زر العين 👁️: ضغطة كتبيّن، ضغطة أخرى كتخفي (الدخول + الإعدادات) — v36
+check('العين خارج label (سبب العطل)', !/<label[^>]*>(?:(?!<\/label>)[\s\S])*togglePasswordBtn/.test(html)
+  && !/<label[^>]*>(?:(?!<\/label>)[\s\S])*toggleNewPasswordBtn/.test(html)
+  && html.includes('id="toggleCurrentPasswordBtn"'));
+{
+  const src = app.match(/const cleanPw[\s\S]*?wirePassword\('currentPasswordInput'[^;]*;/)[0];
+  const els = {};
+  const mk = (id) => els[id] = { id, type:'password', value:'سر12345', textContent:'👁️', title:'', dataset:{},
+    _h:{}, addEventListener(t,f){ this._h[t]=f; }, setAttribute(k,v){ this[k]=v; }, focus(){}, setSelectionRange(){} };
+  ['passwordInput','passwordCount','togglePasswordBtn','newPasswordInput','newPasswordCount','toggleNewPasswordBtn','currentPasswordInput','toggleCurrentPasswordBtn'].forEach(mk);
+  new Function('document', src)({ getElementById:(id)=>els[id]||null });
+  const ev = { preventDefault(){}, stopPropagation(){} };
+  for (const [inp,tog] of [['passwordInput','togglePasswordBtn'],['newPasswordInput','toggleNewPasswordBtn'],['currentPasswordInput','toggleCurrentPasswordBtn']]) {
+    els[tog]._h.click(ev);
+    check('👁️ كتبيّن ' + inp, els[inp].type==='text' && els[tog].textContent==='🙈' && els[tog]['aria-pressed']==='true');
+    els[tog]._h.click(ev);
+    check('🙈 كتخفي ' + inp, els[inp].type==='password' && els[tog].textContent==='👁️' && els[tog]['aria-pressed']==='false');
+  }
+}
 
 console.log(failures ? `\n❌ ${failures} فشلو` : '\n✅ كاملين نجحو');
 process.exit(failures ? 1 : 0);

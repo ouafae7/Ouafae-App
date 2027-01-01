@@ -63,9 +63,10 @@
     <label class="field">الاسم ديالك
       <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="username">
     </label>
-    <label class="field">كلمة السر 🔑
-      <span class="pw-row"><input id="passwordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="current-password"><button type="button" id="togglePasswordBtn" class="btn small" aria-label="شوفي كلمة السر" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="passwordCount"></span>
-    </label>
+    <div class="field"><label for="passwordInput">كلمة السر 🔑</label>
+      <span class="pw-row"><input id="passwordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="current-password"><button type="button" id="togglePasswordBtn" class="btn small pw-eye" aria-label="شوفي كلمة السر" aria-pressed="false" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="passwordCount"></span>
+    </div>
+    <p class="note" id="loginError" role="alert"></p>
     <button id="createProfileBtn" class="btn big primary full login-btn" aria-label="تسجيل الدخول" title="تسجيل الدخول" data-speak="تسجيل الدخول">🔑 تسجيل الدخول</button>
     <p class="note">إنشاء حساب: إلا ما عندكش حساب، كتب الاسم واختار كلمة سر واضغط على «تسجيل الدخول» وغادي يتصايب ليك حسابك. إلا عندك حساب، دخل بنفس الاسم وكلمة السر ديالك — حتى واحد ما يقدر يدخل لحسابك غير بالاسم.</p>
     <button id="guestBtn" class="btn big full" aria-label="تصفح كضيف" title="تصفح كضيف" data-speak="تصفح كضيف">تصفح كضيف 👀</button>
@@ -517,12 +518,12 @@
         <button id="saveNameBtn" class="btn primary icon-only" aria-label="حفظ" title="حفظ" data-speak="حفظ">💾</button>
         <h3 class="icon-only-title" aria-label="كلمة السر" title="كلمة السر 🔑" data-speak="كلمة السر">🔑</h3>
         <p class="note" id="passwordNote">كلمة السر كتحمي حسابك: حتى واحد ما يدخل غير بالاسم ديالك.</p>
-        <label class="field" id="currentPasswordField">كلمة السر الحالية
-          <input id="currentPasswordInput" type="password" maxlength="100" autocomplete="current-password">
-        </label>
-        <label class="field">كلمة السر الجديدة
-          <span class="pw-row"><input id="newPasswordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="new-password"><button type="button" id="toggleNewPasswordBtn" class="btn small" aria-label="شوفي كلمة السر" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="newPasswordCount"></span>
-        </label>
+        <div class="field" id="currentPasswordField"><label for="currentPasswordInput">كلمة السر الحالية</label>
+          <span class="pw-row"><input id="currentPasswordInput" type="password" maxlength="100" autocomplete="current-password"><button type="button" id="toggleCurrentPasswordBtn" class="btn small pw-eye" aria-label="شوفي كلمة السر" aria-pressed="false" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span>
+        </div>
+        <div class="field"><label for="newPasswordInput">كلمة السر الجديدة</label>
+          <span class="pw-row"><input id="newPasswordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="new-password"><button type="button" id="toggleNewPasswordBtn" class="btn small pw-eye" aria-label="شوفي كلمة السر" aria-pressed="false" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="newPasswordCount"></span>
+        </div>
         <button id="savePasswordBtn" class="btn primary" aria-label="حفظ كلمة السر" title="حفظ كلمة السر" data-speak="حفظ كلمة السر">🔑 حفظ كلمة السر</button>
         <h3 class="icon-only-title" aria-label="الصورة الشخصية" title="الصورة الشخصية" data-speak="الصورة الشخصية">🖼️</h3>
         <div class="avatar-picker">

@@ -882,7 +882,7 @@ $('#savePasswordBtn').addEventListener('click', async () => {
     hasPassword = true; renderPasswordSettings();
     $('#newPasswordInput').value = ''; $('#currentPasswordInput').value = '';
     toast('تحفظات كلمة السر 🔑✅'); guideSpeak('تحفظات كلمة السر، حسابك محمي');
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); guideSpeak(e.message, true); }
 });
 const bind = (id, key, parse = (el) => el.checked) =>
   $(id).addEventListener('change', (e) => { settings[key] = parse(e.target); saveSettings(); });
@@ -2381,9 +2381,13 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v35';
+const APP_VERSION = 'wafaa-v36';
 const CHANGELOG = [
-  { version:'wafaa-v35', title:'الجديد ✨', items:[
+  { version:'wafaa-v36', title:'الجديد ✨', items:[
+    'تصلّح زر العين 👁️: اضغطي عليه باش تشوفي كلمة السر، واضغطي مرة أخرى باش تخفيها 🙈',
+    'تسجيل الدخول ولا أوضح 🔑: إلا كانت كلمة السر غلاطة كيبان ليك علاش، والاسم كيتعرف حتى إلا تبدلات الهمزة ولا الحركات',
+  ]},
+  { version:'wafaa-v35', title:'قبل', items:[
     'تصلّحات كلمة السر 🔑: كيبان ليك شحال من حرف كتبتي، وزر 👁️ باش تشوفيها، وكلمة السر بالعربية ولا طويلة كتخدم',
   ]},
   { version:'wafaa-v34', title:'قبل', items:[
@@ -2548,24 +2552,40 @@ function wirePassword(inputId, countId, toggleId) {
   const upd = () => { const n = [...cleanPw(inp.value)].length;
     if (cnt) cnt.textContent = n ? ('كتبتي ' + n + ' حروف ' + (n >= 4 ? '✅' : '— خاصك 4 ولا كثر')) : ''; };
   inp.addEventListener('input', upd); inp.addEventListener('keyup', upd); upd();
-  if (tog) tog.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; inp.focus(); });
+  if (tog) tog.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    tog.textContent = show ? '🙈' : '👁️';
+    tog.setAttribute('aria-pressed', show ? 'true' : 'false');
+    tog.setAttribute('aria-label', show ? 'خفي كلمة السر' : 'شوفي كلمة السر');
+    tog.title = show ? 'خفي كلمة السر' : 'شوفي كلمة السر';
+    tog.dataset.speak = show ? 'خفي كلمة السر' : 'شوفي كلمة السر';
+    inp.focus();
+    try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch {}
+  });
 }
 wirePassword('passwordInput','passwordCount','togglePasswordBtn');
 wirePassword('newPasswordInput','newPasswordCount','toggleNewPasswordBtn');
+wirePassword('currentPasswordInput',null,'toggleCurrentPasswordBtn');
 
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
   const password = cleanPw($('#passwordInput').value);
+  const errEl = $('#loginError'); if (errEl) errEl.textContent = '';
   if (!name) return toast('كتب الاسم ديالك');
   if ([...password].length < 4) { toast('كتب كلمة السر، 4 حروف ولا كثر 🔑');
+    if (errEl) errEl.textContent = '⚠️ كتبي كلمة السر: 4 حروف ولا كثر. العدّاد تحت الخانة كيوريك شحال كتبتي.';
     guideSpeak('كتب كلمة السر، ربعة حروف ولا كثر'); return; }
   try {
     const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name, password }) });
     if (r.passwordSet) toast('تصايبات كلمة السر لحسابك 🔑✅');
     token = r.token; localStorage.setItem('wafaa_token', token);
     await enterApp();
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message);
+    const errEl = $('#loginError'); if (errEl) errEl.textContent = '⚠️ ' + e.message;
+    guideSpeak(e.message, true); }
 });
 async function enterApp() {
   await refreshState();

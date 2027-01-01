@@ -660,4 +660,4 @@ body.page-theme-tiktok .bottomnav,body.night .bottomnav{background:rgba(18,18,18
 body.page-theme-tiktok .nav-btn.active{background:#2e2e2e;color:#fff}
 .toast{border:2px solid var(--gold-light)}
 
-.pw-row{display:flex;gap:6px;align-items:center}.pw-row input{flex:1}
+.pw-row{display:flex;gap:6px;align-items:center}.pw-row input{flex:1}.pw-eye{min-width:52px;min-height:52px;font-size:1.4rem;flex:none}

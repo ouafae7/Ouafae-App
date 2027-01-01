@@ -13,6 +13,10 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(path.join(DATA_DIR, 'audio'), { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'photos'), { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'videos'), { recursive: true });
+const normName = (n) => String(n || '').normalize('NFC')
+  .replace(/[\u0640\u064B-\u0652\u0670]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
+  .trim().replace(/\s+/g, ' ').toLowerCase();
 const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(
@@ -149,9 +153,9 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_users_name_norm ON users(name_norm)`);
-  for (const u of db.prepare('SELECT id,name FROM users WHERE name_norm IS NULL').all())
+  for (const u of db.prepare('SELECT id,name FROM users').all())
     db.prepare('UPDATE users SET name_norm=? WHERE id=?')
-      .run(String(u.name||'').trim().replace(/\s+/g,' ').toLowerCase(), u.id);
+      .run(normName(u.name), u.id);
   if (groupReceiptsNew) db.exec(`INSERT OR IGNORE INTO group_message_receipts
     (message_id,user_id,delivered_at,read_at)
     SELECT gm.id, gmb.user_id, gm.created_at, gm.created_at
@@ -162,7 +166,6 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
 const id = () => crypto.randomUUID();
 const now = () => Date.now();
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
-const normName = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const hashPassword = (pw) => {
   const salt = crypto.randomBytes(16).toString('hex');
   return 'scrypt$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex');
@@ -793,7 +796,7 @@ async function handleApi(req, res, url) {
         const user = withPw.find((u) => verifyPassword(pw, u.password_hash));
         if (!user) {
           recordLoginFail(key);
-          return json(res, 401, { error: 'كلمة السر غلاطة 🔑 عاود المحاولة' });
+          return json(res, 401, { error: 'كلمة السر غلاطة 🔑 إلا كنتي ديجا درتي كلمة سر قبل، خاصك تكتبي نفسها بالضبط. اضغطي زر العين 👁️ وشوفي شنو كتبتي وتأكدي من الحروف' });
         }
         loginAttempts.delete(key);
         return json(res, 200, { user: pub(user), token: issueSession(user.id),
@@ -1251,11 +1254,11 @@ async function handleApi(req, res, url) {
 
     if (route === 'me/password' && req.method === 'POST') {
       const { password, currentPassword } = await readBody(req);
-      const pw = String(password || '');
+      const pw = String(password || '').normalize('NFC').trim();
       if ([...pw].length < 4 || [...pw].length > 100)
         return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
       if (me.password_hash && !verifyPassword(String(currentPassword || '').normalize('NFC').trim(), me.password_hash))
-        return json(res, 401, { error: 'كلمة السر الحالية غلاطة 🔑' });
+        return json(res, 401, { error: 'كلمة السر الحالية غلاطة 🔑 خاصك تكتبي كلمة السر اللي عندك دابا بالضبط، شوفيها بزر العين 👁️' });
       db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), me.id);
       me.password_hash = 'set';
       // نسدو الجلسات الأخرى والتوكن القديم، وتبقى غير هاد الجلسة
