@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'classic',
-  autoplay:true, vibration:true, notifications:false, acceptRequests:true };
+  autoplay:true, voiceGuide:true, vibration:true, notifications:false, acceptRequests:true };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
 let state = { friends:[], incoming:[], outgoing:[], blocked:[] };
@@ -33,7 +33,7 @@ function applySettings() {
   document.body.className = `theme-${settings.theme} font-${settings.fontSize}` + (settings.bold ? '' : ' not-bold');
   $('#setFontSize').value = settings.fontSize; $('#setBold').checked = settings.bold;
   $('#setTheme').value = settings.theme; $('#setRingtone').value = settings.ringtone;
-  $('#setAutoplay').checked = settings.autoplay; $('#setVibration').checked = settings.vibration;
+  $('#setAutoplay').checked = settings.autoplay; $('#setVoiceGuide').checked = settings.voiceGuide !== false; $('#setVibration').checked = settings.vibration;
   $('#setNotifications').checked = settings.notifications;
   $('#setAcceptRequests').checked = settings.acceptRequests;
 }
@@ -54,6 +54,13 @@ async function refreshState() {
     if (settings.fontSize !== 'small') { settings.fontSize = 'small'; saveSettings(); }
   }
   applySettings(); renderAll();
+  if (me && !welcomeDone) {
+    welcomeDone = true;
+    welcomePending = `مرحبا بيك ${me.name}`;
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
+      guideSpeak(welcomePending); welcomePending = '';
+    }
+  }
 }
 function friendRow(f, withActions = true) {
   const u = f.user;
@@ -104,15 +111,17 @@ function findFriend(uid) { return state.friends.find((f) => f.user.id === uid)?.
 
 // ---------- tabs ----------
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-function showTab(name) {
+const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
+function showTab(name, silent = false) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
   $('#tab-' + name).classList.remove('hidden');
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  if (!silent && TAB_NAMES[name]) guideSpeak(TAB_NAMES[name], true);
 }
 
 // ---------- chat ----------
 async function openChat(user) {
-  chatFriend = user; showTab('chat');
+  chatFriend = user; showTab('chat', true); guideSpeak(`محادثة مع ${user.name}`);
   $('#chatBox').classList.remove('hidden');
   $('#chatTitle').textContent = user.name;
   const { messages } = await api('/api/messages/' + user.id);
@@ -206,6 +215,7 @@ setupTalkButton($('#chatTalkBtn'), () => chatFriend);
 // ---------- voice autoplay queue ----------
 function onIncomingVoice(message, from) {
   appendMessage(message);
+  if (!settings.autoplay) guideSpeak(`مقطع صوتي من ${from.name}`);
   notify('🎙️ مقطع صوتي جديد', `${from.name} صيفط ليك صوت`);
   if (!settings.autoplay) return;
   if (playedVoices.has(message.id)) return;
@@ -297,13 +307,13 @@ function connectWs() {
     setTimeout(connectWs, Math.min(15000, 1000 * ++wsRetry)); };
   ws.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.type === 'friend-request') { toast(`طلب صداقة من ${m.from.name} 🌸`); notify('طلب صداقة', m.from.name); refreshState(); }
+    if (m.type === 'friend-request') { guideSpeak(`طلب صداقة من ${m.from.name}`); toast(`طلب صداقة من ${m.from.name} 🌸`); notify('طلب صداقة', m.from.name); refreshState(); }
     else if (m.type === 'friend-accepted') { toast(`${m.from.name} قبل طلبك 🎉`); refreshState(); }
     else if (m.type === 'presence') {
       const f = state.friends.find((x) => x.user.id === m.userId);
       if (f) { f.online = m.online; renderAll(); }
     }
-    else if (m.type === 'message') { appendMessage(m.message); toast(`💬 ${m.from.name}: ${m.message.text}`); notify(m.from.name, m.message.text); }
+    else if (m.type === 'message') { appendMessage(m.message); guideSpeak(`رسالة جديدة من ${m.from.name}` + (settings.autoplay && m.message.text ? `. ${m.message.text}` : '')); toast(`💬 ${m.from.name}: ${m.message.text}`); notify(m.from.name, m.message.text); }
     else if (m.type === 'voice') onIncomingVoice(m.message, m.from);
     else if (m.type === 'ring') {
       incomingRingFrom = m.from;
@@ -431,6 +441,27 @@ function speakText(text) {
   u.onend = u.onerror = () => { if (speakingText === text) speakingText = ''; };
   speechSynthesis.speak(u);
 }
+
+// ---------- الصوت المرشد: التطبيق كامل بالصوت ----------
+let welcomeDone = false, welcomePending = '';
+function guideSpeak(text, queue = false) {
+  if (settings.voiceGuide === false) return;
+  text = emojisToWords(text);
+  if (!text || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+  try {
+    if (!queue) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const voice = pickArabicVoice();
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'ar-MA';
+    u.rate = 1.0; u.pitch = 1.05;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+// الترحيب كيبدا مع أول ضغطة إلا منع المتصفح الصوت قبلها
+document.addEventListener('pointerdown', () => {
+  if (welcomePending) { const w = welcomePending; welcomePending = ''; guideSpeak(w, true); }
+}, { capture: true });
+
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.speak-btn');
   const bubble = e.target.closest('.bubble');
@@ -454,6 +485,10 @@ bind('#setBold', 'bold');
 bind('#setTheme', 'theme', (el) => el.value);
 bind('#setRingtone', 'ringtone', (el) => el.value);
 bind('#setAutoplay', 'autoplay');
+$('#setVoiceGuide').addEventListener('change', (e) => {
+  settings.voiceGuide = e.target.checked; saveSettings();
+  if (settings.voiceGuide) guideSpeak('الصوت المرشد خدام');
+});
 bind('#setVibration', 'vibration');
 bind('#setAcceptRequests', 'acceptRequests');
 $('#setNotifications').addEventListener('change', async (e) => {
@@ -530,7 +565,7 @@ async function refreshPrivateMessages() {
 }
 async function openPrivateChat() {
   if (!privateToken) return;
-  showTab('private');
+  showTab('private', true); guideSpeak('محادثتك الخاصة مع ميوز');
   await refreshPrivateMessages();
   clearInterval(privatePoll);
   privatePoll = setInterval(() => {
