@@ -53,32 +53,29 @@
   </section>
 
   <div id="mainUi" class="hidden">
+    <div class="page-pager card">
+      <div class="page-tabs" id="pageTabs">
+        <button data-page="0">💬 واتساب</button>
+        <button data-page="1">👍 فيسبوك</button>
+        <button data-page="2">🎵 تيك توك</button>
+        <button data-page="3">📸 إنستغرام</button>
+        <button data-page="4">🔍 جوجل</button>
+        <button data-page="5">🤖 المساعدون</button>
+        <button data-page="6">⚙️ الإعدادات</button>
+      </div>
+      <div class="page-dots" id="pageDots"></div>
+      <p class="note">قلّبي الصفحة بصبعك لليمين ولا ليسار، ولا اضغطي على اسم الصفحة.</p>
+    </div>
         <section id="tab-home" class="tab">
       <div class="card">
-        <h2>المنصات 🌐</h2>
-        <div class="platform-tiles">
-          <button class="platform-tile" data-platform-tile="google">🔍<span>جوجل</span></button>
-          <button class="platform-tile" data-platform-tile="youtube">▶️<span>يوتيوب</span></button>
-          <button class="platform-tile" data-platform-tile="tiktok">🎵<span>تيك توك</span></button>
-          <button class="platform-tile" data-platform-tile="facebook">👍<span>فيسبوك</span></button>
-          <button class="platform-tile" data-platform-tile="instagram">📸<span>إنستغرام</span></button>
+        <h2>صفحة فيسبوك 👍</h2>
+        <div class="platform-actions">
+          <button class="btn small" data-goto-tab="code">➕ زيدي صديق</button>
+          <button class="btn small" data-goto-page="2">🎬 الفيديوهات</button>
+          <button class="btn small" id="fbProfileBtn">👤 الملف ديالي</button>
+          <button class="btn small" id="fbNotifBtn">🔔 الإشعارات</button>
         </div>
-        <p class="note">كل منصة عندها خانة ديالها بحال خانة المحادثات. اضغطي على وحدة باش تدخلي ليها.</p>
-      </div>
-      <div class="card">
-        <h2>الحالات 🌅</h2>
-        <div id="statusStrip" class="status-strip"></div>
-        <div class="status-add">
-          <input id="statusTextInput" type="text" placeholder="كتب حالة..." maxlength="500">
-          <button id="statusTextBtn" class="btn primary small">نشر</button>
-          <button id="statusVoiceBtn" class="btn small">🎙️ صوت</button>
-          <label class="btn small">📷 صورة<input id="statusPhotoInput" type="file" accept="image/*" class="hidden"></label>
-        </div>
-        <label class="field">شكون يشوف الحالة
-          <select id="statusAudience"><option value="friends">الأصدقاء كاملين</option><option value="close">الأصدقاء المقربين 💚 غير</option></select>
-        </label>
-        <p class="note">الحالة كتبقى 24 ساعة وكيشوفوها غير أصدقائك.</p>
-        <div id="statusViewer" class="status-viewer hidden"></div>
+        <p class="note">المنشورات والحالات والمناسبات والذكريات والأصدقاء هنا. فيديوهات فيسبوك نفسها كيتحلو في فيسبوك.</p>
       </div>
       <div class="card">
         <h2>المنشورات 📝</h2>
@@ -125,6 +122,7 @@
     </section>
 
     <section id="tab-chat" class="tab hidden">
+      <div class="card"><h2>صفحة واتساب 💬</h2><p class="note">المحادثات والأصدقاء والمجموعات والمكالمات هنا.</p></div>
       <div class="card">
         <h2>المحادثات</h2>
         <div id="chatFriendsList"></div>
@@ -201,7 +199,7 @@
 
     <section id="tab-videos" class="tab hidden">
       <div class="card">
-        <h2>الفيديوهات 🎬</h2>
+        <h2>صفحة تيك توك 🎵 — الفيديوهات 🎬</h2>
         <div class="video-search">
           <input id="videoSearchInput" type="text" placeholder="🔍 قلب على أي فيديو...">
           <button id="videoSearchBtn" class="btn primary small">قلب</button>

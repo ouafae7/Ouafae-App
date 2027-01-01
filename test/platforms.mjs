@@ -24,7 +24,7 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 for (const key of ['google','youtube','tiktok','facebook','instagram']) {
-  check(`tile ${key}`, html.includes(`data-platform-tile="${key}"`));
+  check(`section tab ${key}`, html.includes(`data-platform-tab="${key}"`));
   check(`card ${key}`, html.includes(`id="platform-${key}"`) && html.includes(`id="platformSearch-${key}"`));
   check(`search btn ${key}`, html.includes(`data-platform-search="${key}"`));
 }
@@ -34,9 +34,14 @@ check('honest labels', html.includes('كيتحلو في يوتيوب') && html.i
 check('platform sections like chats', html.includes('platform-screen') && html.includes('data-platform-tab="youtube"') && app.includes('function showPlatform'));
 check('section video areas', ['youtube','tiktok','facebook','instagram'].every((k) => html.includes(`id="platformVideos-${k}"`) && app.includes('loadPlatformVideos')));
 check('big platform buttons', html.includes('شوفي فيديوهات فيسبوك') && html.includes('شوفي فيديوهات يوتيوب') && html.includes('شوفي فيديوهات إنستغرام') && html.includes('شوفي فيديوهات تيك توك'));
-check('google tile opens search box', app.includes('خانة جوجل: البحث') && app.includes('platformSearch-google'));
+check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v13 + platforms cached', sw.includes("wafaa-v13") && sw.includes('/platforms.js'));
+check('sw v14 + platforms cached', sw.includes("wafaa-v14") && sw.includes('/platforms.js'));
 check('no games added', !html.includes('ألعاب 🎮'));
+check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
+check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));
+check('voice announces page', app.includes('صفحة ${pg.name}'));
+check('facebook page add friend', html.includes('زيدي صديق') && html.includes('صفحة فيسبوك'));
+check('whatsapp page heading', html.includes('صفحة واتساب'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

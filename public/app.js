@@ -142,7 +142,65 @@ function showTab(name, silent = false) {
   if (!silent && TAB_NAMES[name]) guideSpeak(TAB_NAMES[name], true);
   if (name === 'videos') loadVideos();
   if (name === 'platforms') showPlatform(currentPlatform || 'google', true);
+  syncPager(name);
 }
+
+
+// ---------- الصفحات: واتساب/فيسبوك/تيك توك/إنستغرام/جوجل/المساعدون/الإعدادات ----------
+const PAGES = [
+  { name:'واتساب', tab:'chat' },
+  { name:'فيسبوك', tab:'home' },
+  { name:'تيك توك', tab:'videos' },
+  { name:'إنستغرام', tab:'platforms', platform:'instagram' },
+  { name:'جوجل', tab:'platforms', platform:'google' },
+  { name:'المساعدون', tab:'assistants' },
+  { name:'الإعدادات', tab:'settings' },
+];
+let currentPage = 1;
+function renderPageDots() {
+  const dots = $('#pageDots');
+  if (dots) dots.innerHTML = PAGES.map((_, i) => `<span class="${i === currentPage ? 'active' : ''}"></span>`).join('');
+  document.querySelectorAll('[data-page]').forEach((b) => b.classList.toggle('active', Number(b.dataset.page) === currentPage));
+}
+function syncPager(tab) {
+  let idx = PAGES.findIndex((pg) => pg.tab === tab && (!pg.platform || pg.platform === currentPlatform));
+  if (tab === 'code') idx = 1;
+  if (idx >= 0) currentPage = idx;
+  renderPageDots();
+}
+function showPage(i, silent = false) {
+  currentPage = Math.max(0, Math.min(PAGES.length - 1, i));
+  const pg = PAGES[currentPage];
+  if (pg.platform) currentPlatform = pg.platform;
+  showTab(pg.tab, true);
+  if (pg.platform) showPlatform(pg.platform, true);
+  renderPageDots();
+  if (!silent) guideSpeak(`صفحة ${pg.name}`, true);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => showPage(Number(b.dataset.page))));
+document.querySelectorAll('[data-goto-page]').forEach((b) => b.addEventListener('click', () => showPage(Number(b.dataset.gotoPage))));
+document.querySelectorAll('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.gotoTab, true); guideSpeak('زيدي صديق بالكود', true); }));
+const fbProfileBtn = $('#fbProfileBtn'); if (fbProfileBtn) fbProfileBtn.addEventListener('click', () => $('#myProfileBtn').click());
+const fbNotifBtn = $('#fbNotifBtn'); if (fbNotifBtn) fbNotifBtn.addEventListener('click', () => $('#notifBtn').click());
+// تقليب الصفحات بالصبع
+let touchStartX = null, touchStartY = null;
+const mainUiEl = $('#mainUi');
+if (mainUiEl) {
+  mainUiEl.addEventListener('touchstart', (e) => {
+    if (e.target.closest('input,textarea,select,video,.page-tabs,.platform-tabs,.status-strip,.video-source-tabs')) { touchStartX = null; return; }
+    touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  mainUiEl.addEventListener('touchend', (e) => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    touchStartX = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > 60) return;
+    showPage(currentPage + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+}
+renderPageDots();
 
 // ---------- chat ----------
 async function openChat(user) {
