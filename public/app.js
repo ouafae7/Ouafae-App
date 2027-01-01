@@ -152,6 +152,7 @@ const PAGES = [
   { name:'فيسبوك', tab:'home' },
   { name:'تيك توك', tab:'videos' },
   { name:'إنستغرام', tab:'platforms', platform:'instagram' },
+  { name:'يوتيوب', tab:'platforms', platform:'youtube' },
   { name:'جوجل', tab:'platforms', platform:'google' },
   { name:'المساعدون', tab:'assistants' },
   { name:'الإعدادات', tab:'settings' },

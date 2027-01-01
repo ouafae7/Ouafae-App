@@ -36,12 +36,13 @@ check('section video areas', ['youtube','tiktok','facebook','instagram'].every((
 check('big platform buttons', html.includes('شوفي فيديوهات فيسبوك') && html.includes('شوفي فيديوهات يوتيوب') && html.includes('شوفي فيديوهات إنستغرام') && html.includes('شوفي فيديوهات تيك توك'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v14 + platforms cached', sw.includes("wafaa-v14") && sw.includes('/platforms.js'));
+check('sw v15 + platforms cached', sw.includes("wafaa-v15") && sw.includes('/platforms.js'));
 check('no games added', !html.includes('ألعاب 🎮'));
-check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
+check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
 check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));
 check('voice announces page', app.includes('صفحة ${pg.name}'));
 check('facebook page add friend', html.includes('زيدي صديق') && html.includes('صفحة فيسبوك'));
+check('youtube page tab', html.includes('data-page="4">▶️ يوتيوب'));
 check('whatsapp page heading', html.includes('صفحة واتساب'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);
