@@ -874,11 +874,11 @@ function renderPasswordSettings() {
   if (cur) cur.classList.toggle('hidden', !hasPassword);
 }
 $('#savePasswordBtn').addEventListener('click', async () => {
-  const password = $('#newPasswordInput').value;
-  if (password.length < 4) return toast('كلمة السر خاصها تكون 4 حروف ولا كثر 🔑');
+  const password = cleanPw($('#newPasswordInput').value);
+  if ([...password].length < 4) return toast('كلمة السر خاصها تكون 4 حروف ولا كثر 🔑');
   try {
     await api('/api/me/password', { method:'POST', body: JSON.stringify({
-      password, currentPassword: $('#currentPasswordInput').value }) });
+      password, currentPassword: cleanPw($('#currentPasswordInput').value) }) });
     hasPassword = true; renderPasswordSettings();
     $('#newPasswordInput').value = ''; $('#currentPasswordInput').value = '';
     toast('تحفظات كلمة السر 🔑✅'); guideSpeak('تحفظات كلمة السر، حسابك محمي');
@@ -2381,9 +2381,12 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v34';
+const APP_VERSION = 'wafaa-v35';
 const CHANGELOG = [
-  { version:'wafaa-v34', title:'الجديد ✨', items:[
+  { version:'wafaa-v35', title:'الجديد ✨', items:[
+    'تصلّحات كلمة السر 🔑: كيبان ليك شحال من حرف كتبتي، وزر 👁️ باش تشوفيها، وكلمة السر بالعربية ولا طويلة كتخدم',
+  ]},
+  { version:'wafaa-v34', title:'قبل', items:[
     'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
     'المحادثة ملء الشاشة بفقاعات واضحة، وفيسبوك وتيك توك بشكل الريلز، وكل صفحة بلونها',
     'كلمة السر 🔑: الدخول بالاسم وكلمة السر، حتى واحد ما يقدر يدخل لحساب واحد آخر غير بالاسم',
@@ -2536,12 +2539,26 @@ try {
   }
 } catch {}
 
+
+// كلمة السر: عدّاد حروف + إظهار، وتنظيف المسافات اللي كتزيدها لوحة المفاتيح
+const cleanPw = (v) => String(v || '').normalize('NFC').trim();
+function wirePassword(inputId, countId, toggleId) {
+  const inp = document.getElementById(inputId), cnt = document.getElementById(countId), tog = document.getElementById(toggleId);
+  if (!inp) return;
+  const upd = () => { const n = [...cleanPw(inp.value)].length;
+    if (cnt) cnt.textContent = n ? ('كتبتي ' + n + ' حروف ' + (n >= 4 ? '✅' : '— خاصك 4 ولا كثر')) : ''; };
+  inp.addEventListener('input', upd); inp.addEventListener('keyup', upd); upd();
+  if (tog) tog.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; inp.focus(); });
+}
+wirePassword('passwordInput','passwordCount','togglePasswordBtn');
+wirePassword('newPasswordInput','newPasswordCount','toggleNewPasswordBtn');
+
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
-  const password = $('#passwordInput').value;
+  const password = cleanPw($('#passwordInput').value);
   if (!name) return toast('كتب الاسم ديالك');
-  if (password.length < 4) { toast('كتب كلمة السر، 4 حروف ولا كثر 🔑');
+  if ([...password].length < 4) { toast('كتب كلمة السر، 4 حروف ولا كثر 🔑');
     guideSpeak('كتب كلمة السر، ربعة حروف ولا كثر'); return; }
   try {
     const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name, password }) });

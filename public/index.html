@@ -64,7 +64,7 @@
       <input id="nameInput" type="text" maxlength="40" placeholder="مثال: وفاء" autocomplete="username">
     </label>
     <label class="field">كلمة السر 🔑
-      <input id="passwordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="current-password">
+      <span class="pw-row"><input id="passwordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="current-password"><button type="button" id="togglePasswordBtn" class="btn small" aria-label="شوفي كلمة السر" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="passwordCount"></span>
     </label>
     <button id="createProfileBtn" class="btn big primary full login-btn" aria-label="تسجيل الدخول" title="تسجيل الدخول" data-speak="تسجيل الدخول">🔑 تسجيل الدخول</button>
     <p class="note">إنشاء حساب: إلا ما عندكش حساب، كتب الاسم واختار كلمة سر واضغط على «تسجيل الدخول» وغادي يتصايب ليك حسابك. إلا عندك حساب، دخل بنفس الاسم وكلمة السر ديالك — حتى واحد ما يقدر يدخل لحسابك غير بالاسم.</p>
@@ -521,7 +521,7 @@
           <input id="currentPasswordInput" type="password" maxlength="100" autocomplete="current-password">
         </label>
         <label class="field">كلمة السر الجديدة
-          <input id="newPasswordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="new-password">
+          <span class="pw-row"><input id="newPasswordInput" type="password" maxlength="100" placeholder="4 حروف ولا كثر" autocomplete="new-password"><button type="button" id="toggleNewPasswordBtn" class="btn small" aria-label="شوفي كلمة السر" title="شوفي كلمة السر" data-speak="شوفي كلمة السر">👁️</button></span><span class="note" id="newPasswordCount"></span>
         </label>
         <button id="savePasswordBtn" class="btn primary" aria-label="حفظ كلمة السر" title="حفظ كلمة السر" data-speak="حفظ كلمة السر">🔑 حفظ كلمة السر</button>
         <h3 class="icon-only-title" aria-label="الصورة الشخصية" title="الصورة الشخصية" data-speak="الصورة الشخصية">🖼️</h3>

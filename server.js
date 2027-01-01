@@ -769,9 +769,9 @@ async function handleApi(req, res, url) {
       // تسجيل الدخول بالاسم + كلمة السر: الاسم بوحدو ما يدخّلكش لحساب واحد آخر
       const { name, password } = await readBody(req);
       const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-      const pw = String(password || '');
+      const pw = String(password || '').normalize('NFC').trim();
       if (!clean) return json(res, 400, { error: 'خاصك تكتب الاسم' });
-      if (pw.length < 4 || pw.length > 100)
+      if ([...pw].length < 4 || [...pw].length > 100)
         return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
       const key = (req.socket.remoteAddress || '') + '|' + normName(clean);
       if (loginRateLimited(key))
@@ -1252,9 +1252,9 @@ async function handleApi(req, res, url) {
     if (route === 'me/password' && req.method === 'POST') {
       const { password, currentPassword } = await readBody(req);
       const pw = String(password || '');
-      if (pw.length < 4 || pw.length > 100)
+      if ([...pw].length < 4 || [...pw].length > 100)
         return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
-      if (me.password_hash && !verifyPassword(String(currentPassword || ''), me.password_hash))
+      if (me.password_hash && !verifyPassword(String(currentPassword || '').normalize('NFC').trim(), me.password_hash))
         return json(res, 401, { error: 'كلمة السر الحالية غلاطة 🔑' });
       db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), me.id);
       me.password_hash = 'set';

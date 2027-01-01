@@ -64,8 +64,16 @@ const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'
 const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 check('خانة كلمة السر في تسجيل الدخول', html.includes('id="passwordInput"') && html.includes('كلمة السر 🔑'));
 check('كلمة السر في الإعدادات', html.includes('id="savePasswordBtn"') && app.includes('/api/me/password'));
-check('sw + changelog v34', sw.includes('wafaa-v34') && app.includes("APP_VERSION = 'wafaa-v34'")
-  && app.includes('حتى واحد ما يقدر يدخل لحساب واحد آخر'));
+check('sw + changelog v35', sw.includes('wafaa-v35') && app.includes("APP_VERSION = 'wafaa-v35'"));
+check('عدّاد حروف + زر إظهار', html.includes('id="passwordCount"') && html.includes('id="togglePasswordBtn"')
+  && app.includes('كتبتي') && app.includes('cleanPw'));
+// كلمة سر عربية طويلة + مسافات لوحة المفاتيح (شكوى وفاء: أكثر من 4 وترفض)
+const ar = await login('عربية', '  كلمةسرطويلة١٢٣  ');
+check('كلمة سر عربية طويلة كتخدم', ar.status === 201 && !!ar.data.token);
+check('نفس العربية بلا مسافات كتدخل', (await login('عربية', 'كلمةسرطويلة١٢٣')).status === 200);
+check('عربية غلاطة مرفوضة', (await login('عربية', 'كلمةسرأخرى٩٩٩')).status === 401);
+const long = await login('طويلة', 'a'.repeat(60));
+check('كلمة سر طويلة 60 حرف كتخدم', long.status === 201);
 
 console.log(failures ? `\n❌ ${failures} فشلو` : '\n✅ كاملين نجحو');
 process.exit(failures ? 1 : 0);
