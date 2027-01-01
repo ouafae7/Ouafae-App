@@ -159,6 +159,30 @@
         <h3>المحظورون 🚫</h3>
         <div id="blockedList"><p class="note">ما كاين حتى واحد محظور.</p></div>
         <button id="resetSettingsBtn" class="btn danger full">رجوع الإعدادات كيف كانت</button>
+        <h3>🔒 دخول خاص</h3>
+        <div id="privateUnlockBox">
+          <label class="field">الكود السري
+            <input id="privateCodeInput" type="text" dir="ltr" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off">
+          </label>
+          <button id="privateUnlockBtn" class="btn primary full">فتح</button>
+        </div>
+        <button id="privateOpenBtn" class="btn big primary full hidden">💗 محادثتي الخاصة</button>
+      </div>
+    </section>
+
+    <section id="tab-private" class="tab hidden">
+      <div class="card">
+        <div class="chat-head">
+          <h2>💗 محادثتي الخاصة</h2>
+          <button id="privateBackBtn" class="btn small">رجوع</button>
+          <button id="privateLockBtn" class="btn danger small">قفل 🔒</button>
+        </div>
+        <p class="note">هاد المحادثة غير بينك وبين Muse، حتى واحد آخر ما كيشوفها.</p>
+        <div id="privateMessages" class="messages"></div>
+        <div class="composer">
+          <input id="privateMsgInput" type="text" placeholder="كتب رسالة لـ Muse..." maxlength="2000">
+          <button id="privateSendBtn" class="btn primary">صيفط</button>
+        </div>
       </div>
     </section>
 

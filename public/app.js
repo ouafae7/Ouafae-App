@@ -388,6 +388,84 @@ $('#resetSettingsBtn').addEventListener('click', () => {
   settings = { ...DEFAULT_SETTINGS }; saveSettings(); toast('رجعات الإعدادات كيف كانت ↩️');
 });
 
+
+// ---------- محادثة خاصة (غير بالكود السري) ----------
+let privateToken = localStorage.getItem('wafaa_private_token') || '';
+let privatePoll = null;
+async function privateApi(path, opts = {}) {
+  const res = await fetch(path, { ...opts,
+    headers: { 'Content-Type':'application/json',
+      ...(token ? { Authorization:'Bearer ' + token } : {}),
+      ...(privateToken ? { 'x-private-token': privateToken } : {}),
+      ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'وقع مشكل، عاود المحاولة');
+  return data;
+}
+function privateUiState() {
+  $('#privateOpenBtn').classList.toggle('hidden', !privateToken);
+  $('#privateUnlockBox').classList.toggle('hidden', !!privateToken);
+}
+function privateMsgHtml(m) {
+  const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
+  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}">${esc(m.text)}<span class="time">${time}</span></div>`;
+}
+async function refreshPrivateMessages() {
+  if (!privateToken) return;
+  try {
+    const { messages } = await privateApi('/api/private/messages');
+    const box = $('#privateMessages');
+    const html = messages.map(privateMsgHtml).join('') || '<p class="note">بدا المحادثة 👋</p>';
+    if (box.innerHTML !== html) {
+      box.innerHTML = html;
+      box.scrollTop = box.scrollHeight;
+    }
+    privateUiState();
+  } catch {
+    privateToken = ''; localStorage.removeItem('wafaa_private_token'); privateUiState();
+  }
+}
+async function openPrivateChat() {
+  if (!privateToken) return;
+  showTab('private');
+  await refreshPrivateMessages();
+  clearInterval(privatePoll);
+  privatePoll = setInterval(() => {
+    if (!$('#tab-private').classList.contains('hidden')) refreshPrivateMessages();
+  }, 5000);
+}
+$('#privateUnlockBtn').addEventListener('click', async () => {
+  const code = $('#privateCodeInput').value.trim();
+  if (!code) return toast('دخل الكود السري');
+  try {
+    const r = await privateApi('/api/private/unlock', { method:'POST', body: JSON.stringify({ code }) });
+    privateToken = r.privateToken;
+    localStorage.setItem('wafaa_private_token', privateToken);
+    $('#privateCodeInput').value = '';
+    privateUiState(); toast('تفتحات المحادثة الخاصة 💗');
+    openPrivateChat();
+  } catch (e) { toast(e.message); }
+});
+$('#privateOpenBtn').addEventListener('click', openPrivateChat);
+$('#privateBackBtn').addEventListener('click', () => showTab('settings'));
+$('#privateLockBtn').addEventListener('click', async () => {
+  try { await privateApi('/api/private/lock', { method:'POST', body:'{}' }); } catch {}
+  privateToken = ''; localStorage.removeItem('wafaa_private_token');
+  clearInterval(privatePoll); privateUiState(); showTab('settings');
+  toast('تقفلت المحادثة 🔒');
+});
+async function sendPrivateText() {
+  const text = $('#privateMsgInput').value.trim();
+  if (!text) return;
+  try {
+    await privateApi('/api/private/messages', { method:'POST', body: JSON.stringify({ text }) });
+    $('#privateMsgInput').value = '';
+    await refreshPrivateMessages();
+  } catch (e) { toast(e.message); }
+}
+$('#privateSendBtn').addEventListener('click', sendPrivateText);
+$('#privateMsgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendPrivateText(); });
+
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
@@ -406,6 +484,8 @@ async function enterApp() {
   $('#qrImg').src = qr;
   const prefill = new URLSearchParams(location.search).get('code');
   if (prefill) { $('#friendCodeInput').value = prefill.toUpperCase(); showTab('code'); }
+  privateUiState();
+  if (privateToken) refreshPrivateMessages();
   connectWs();
 }
 (async () => {

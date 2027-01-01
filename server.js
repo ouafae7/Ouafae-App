@@ -29,11 +29,45 @@ CREATE TABLE IF NOT EXISTS messages(
   type TEXT NOT NULL, text TEXT, audio_file TEXT, mime TEXT, duration REAL,
   created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_msg_pair ON messages(from_id,to_id,created_at);
+CREATE TABLE IF NOT EXISTS private_messages(
+  id TEXT PRIMARY KEY, sender TEXT NOT NULL CHECK(sender IN ('wafaa','muse')),
+  text TEXT NOT NULL, answered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS private_sessions(
+  token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
 `);
 
 const id = () => crypto.randomUUID();
 const now = () => Date.now();
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+// محادثة خاصة: غير تجزئات SHA-256 هنا، الكود والتوكن الأصليين ما كاينينش في الكود
+const PRIVATE_CODE_HASH = process.env.PRIVATE_CODE_HASH ||
+  '0387cc0a2d7190a58b7c2aded56aa14dc0b88c344f5b422aca97462d874a0be9';
+const PRIVATE_ADMIN_HASH = process.env.PRIVATE_ADMIN_HASH ||
+  'b3b60c3a1ab2bca6578b1f5fb7a8716238d05f3583edec624a83c83468168df8';
+const safeEqHex = (a, b) => {
+  const ba = Buffer.from(String(a), 'hex'), bb = Buffer.from(String(b), 'hex');
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+};
+const normPrivateCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const privateMsgOut = (m) => ({ id: m.id, sender: m.sender, text: m.text, createdAt: m.created_at });
+function privateSession(req, me) {
+  const t = req.headers['x-private-token'] || '';
+  if (!t || !me) return null;
+  const row = db.prepare('SELECT * FROM private_sessions WHERE token_hash=?').get(hash(String(t)));
+  if (!row || row.user_id !== me.id) return null;
+  db.prepare('UPDATE private_sessions SET last_seen=? WHERE token_hash=?').run(now(), row.token_hash);
+  return row;
+}
+const unlockAttempts = new Map(); // ip+userId -> [timestamps]
+function unlockRateLimited(key) {
+  const t = now(), arr = (unlockAttempts.get(key) || []).filter((x) => t - x < 15 * 60e3);
+  unlockAttempts.set(key, arr);
+  return arr.length >= 8;
+}
+function recordUnlockAttempt(key) {
+  const arr = unlockAttempts.get(key) || []; arr.push(now()); unlockAttempts.set(key, arr);
+}
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function makeCode() {
   let c = '';
@@ -133,8 +167,81 @@ async function handleApi(req, res, url) {
       return json(res, 201, { user: pub(user), token });
     }
 
+    // ---------- محادثة خاصة: جهة Muse (توكن إداري) ----------
+    if (route.startsWith('admin/private/')) {
+      const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (!bearer || !safeEqHex(hash(bearer), PRIVATE_ADMIN_HASH))
+        return json(res, 401, { error: 'unauthorized' });
+      if (route === 'admin/private/pending' && req.method === 'GET') {
+        const rows = db.prepare(
+          "SELECT * FROM private_messages WHERE sender='wafaa' AND answered=0 ORDER BY created_at ASC").all();
+        return json(res, 200, { pending: rows.map(privateMsgOut) });
+      }
+      if (route === 'admin/private/messages' && req.method === 'GET') {
+        const rows = db.prepare(
+          'SELECT * FROM private_messages ORDER BY created_at DESC LIMIT 50').all().reverse();
+        return json(res, 200, { messages: rows.map(privateMsgOut) });
+      }
+      if (route === 'admin/private/reply' && req.method === 'POST') {
+        const body = await readBody(req);
+        const clean = String(body.text || '').trim().slice(0, 4000);
+        if (!clean) return json(res, 400, { error: 'empty' });
+        const m = { id: id(), sender: 'muse', text: clean, answered: 1, created_at: now() };
+        db.prepare('INSERT INTO private_messages VALUES (?,?,?,?,?)')
+          .run(m.id, m.sender, m.text, m.answered, m.created_at);
+        if (Array.isArray(body.answerIds)) {
+          const upd = db.prepare("UPDATE private_messages SET answered=1 WHERE id=? AND sender='wafaa'");
+          for (const aid of body.answerIds) upd.run(String(aid));
+        } else {
+          db.prepare("UPDATE private_messages SET answered=1 WHERE sender='wafaa' AND answered=0").run();
+        }
+        return json(res, 201, { message: privateMsgOut(m) });
+      }
+      return json(res, 404, { error: 'ما كاينش' });
+    }
+
     const me = auth(req, url);
     if (!me) return json(res, 401, { error: 'خاصك تسجل الدخول' });
+
+    // ---------- محادثة خاصة: جهة وفاء (كود سري + جلسة) ----------
+    if (route === 'private/unlock' && req.method === 'POST') {
+      const key = (req.socket.remoteAddress || '') + '|' + me.id;
+      if (unlockRateLimited(key))
+        return json(res, 429, { error: 'محاولات كثيرة، تسنى ربع ساعة وعاود' });
+      const { code } = await readBody(req);
+      if (!safeEqHex(hash(normPrivateCode(code)), PRIVATE_CODE_HASH)) {
+        recordUnlockAttempt(key);
+        return json(res, 403, { error: 'الكود ما صحيحش' });
+      }
+      unlockAttempts.delete(key);
+      const token = crypto.randomBytes(32).toString('hex');
+      db.prepare('INSERT INTO private_sessions VALUES (?,?,?,?)')
+        .run(hash(token), me.id, now(), now());
+      return json(res, 200, { ok: true, privateToken: token });
+    }
+    if (route.startsWith('private/')) {
+      if (!privateSession(req, me)) return json(res, 401, { error: 'خاص الكود السري' });
+      if (route === 'private/messages' && req.method === 'GET') {
+        const rows = db.prepare(
+          'SELECT * FROM private_messages ORDER BY created_at ASC LIMIT 300').all();
+        return json(res, 200, { messages: rows.map(privateMsgOut) });
+      }
+      if (route === 'private/messages' && req.method === 'POST') {
+        const { text } = await readBody(req);
+        const clean = String(text || '').trim().slice(0, 2000);
+        if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
+        const m = { id: id(), sender: 'wafaa', text: clean, answered: 0, created_at: now() };
+        db.prepare('INSERT INTO private_messages VALUES (?,?,?,?,?)')
+          .run(m.id, m.sender, m.text, m.answered, m.created_at);
+        return json(res, 201, { message: privateMsgOut(m) });
+      }
+      if (route === 'private/lock' && req.method === 'POST') {
+        db.prepare('DELETE FROM private_sessions WHERE token_hash=?')
+          .run(hash(String(req.headers['x-private-token'] || '')));
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'ما كاينش' });
+    }
     const mySettings = () => { try { return JSON.parse(me.settings || '{}'); } catch { return {}; } };
 
     if (route === 'me' && req.method === 'GET')
