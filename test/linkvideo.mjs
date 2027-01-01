@@ -74,6 +74,6 @@ const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 check('link buttons all pages', ['facebook','tiktok','instagram','youtube'].every((k) => html.includes(`data-link-video="${k}"`)));
 check('link dialog + guest hide', html.includes('id="linkVideoBox"') && html.includes('data-guest-hide>🔗'));
 check('client embed allowlist', app.includes('EMBED_PREFIXES') && app.includes('youtube-nocookie.com/embed/'));
-check('sw v29', sw.includes('wafaa-v29'));
+check('sw v30', sw.includes('wafaa-v30'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

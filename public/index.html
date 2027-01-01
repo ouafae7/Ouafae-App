@@ -50,6 +50,7 @@
       <h1>تواصل وفاء</h1>
       <p class="subtitle">تطبيق المحادثة ديالك</p>
     </div>
+    <button id="voiceCmdBtn" class="top-mic" aria-label="هضري مع التطبيق، أوامر صوتية" title="هضري مع التطبيق 🎙️" data-speak="هضري مع التطبيق">🎙️</button>
     <button id="updateBtn" class="btn small icon-only" title="تحديث" aria-label="تحديث" data-speak="تحديث">🔄</button>
     <button id="notifBtn" class="btn small" title="الإشعارات" data-speak="الإشعارات">🔔<span id="notifBadge" class="badge hidden">0</span></button>
     <button id="myProfileBtn" class="btn small icon-only" title="الملف ديالي" aria-label="الملف ديالي" data-speak="الملف ديالي">👤</button>
@@ -81,10 +82,7 @@
         <button data-page="7" class="icon-only" aria-label="الإعدادات" title="الإعدادات" data-speak="الإعدادات">⚙️<span class="tab-badge hidden" data-badge="settings" aria-hidden="true"></span></button>
       </div>
       <div class="page-dots" id="pageDots"></div>
-      <div class="voice-cmd-row">
-        <button id="voiceCmdBtn" aria-label="هضري مع التطبيق" title="هضري مع التطبيق" data-speak="هضري مع التطبيق">🎙️</button>
-        <p class="note" id="voiceCmdHint">اضغطي وهضري: «واتساب»، «فيسبوك»، «المفضلة»، «الحالات»…</p>
-      </div>
+      <p class="note" id="voiceCmdHint">🎙️ اضغطي على الميكروفون الفوق وهضري: «واتساب»، «ذهبي»، «محادثة مع…»، «المفضلة»…</p>
     </div>
         <section id="tab-home" class="tab">
       <div class="card">
@@ -653,6 +651,49 @@
           <button data-app-bg="beige" data-speak="خلفية بيج" title="بيج"><span class="swatch" style="background:linear-gradient(135deg,#f7ead7,#d9b98a)"></span>بيج ☕</button>
           <button data-app-bg="night" data-speak="خلفية ليلية" title="ليلية"><span class="swatch sw-night"></span>ليلية 🌙</button>
         </div>
+        <label class="field">لون فقاعة رسائلي 💬
+          <select id="setMyBubble">
+            <option value="default" selected>العادة</option>
+            <option value="green">أخضر 💚</option><option value="pink">وردي 🌸</option>
+            <option value="red">أحمر ❤️</option><option value="blue">أزرق 💙</option>
+            <option value="purple">بنفسجي 💜</option><option value="gold">ذهبي ✨</option>
+            <option value="teal">فيروزي 🩵</option><option value="orange">برتقالي 🧡</option>
+          </select>
+        </label>
+        <div class="theme-swatches" role="group" aria-label="لون رسائلي">
+          <button data-my-bubble="default" data-speak="لون رسائلي العادة" title="العادة"><span class="swatch sw-pages"></span>العادة</button>
+          <button data-my-bubble="green" data-speak="رسائلي بالأخضر" title="أخضر"><span class="swatch sw-green"></span>أخضر</button>
+          <button data-my-bubble="pink" data-speak="رسائلي بالوردي" title="وردي"><span class="swatch sw-pink"></span>وردي</button>
+          <button data-my-bubble="red" data-speak="رسائلي بالأحمر" title="أحمر"><span class="swatch sw-red"></span>أحمر</button>
+          <button data-my-bubble="blue" data-speak="رسائلي بالأزرق" title="أزرق"><span class="swatch sw-blue"></span>أزرق</button>
+          <button data-my-bubble="purple" data-speak="رسائلي بالبنفسجي" title="بنفسجي"><span class="swatch sw-purple"></span>بنفسجي</button>
+          <button data-my-bubble="gold" data-speak="رسائلي بالذهبي" title="ذهبي"><span class="swatch sw-gold"></span>ذهبي ✨</button>
+          <button data-my-bubble="teal" data-speak="رسائلي بالفيروزي" title="فيروزي"><span class="swatch" style="background:linear-gradient(135deg,#b2dfdb,#00897b)"></span>فيروزي</button>
+          <button data-my-bubble="orange" data-speak="رسائلي بالبرتقالي" title="برتقالي"><span class="swatch" style="background:linear-gradient(135deg,#ffe0b2,#fb8c00)"></span>برتقالي</button>
+        </div>
+        <label class="field">لون فقاعة رسائل صديقتي 💬
+          <select id="setFriendBubble">
+            <option value="default" selected>العادة (بيضاء)</option>
+            <option value="green">أخضر 💚</option><option value="pink">وردي 🌸</option>
+            <option value="red">أحمر ❤️</option><option value="blue">أزرق 💙</option>
+            <option value="purple">بنفسجي 💜</option><option value="gold">ذهبي ✨</option>
+            <option value="silver">فضي 🩶</option><option value="teal">فيروزي 🩵</option>
+            <option value="orange">برتقالي 🧡</option>
+          </select>
+        </label>
+        <div class="theme-swatches" role="group" aria-label="لون رسائل صديقتي">
+          <button data-friend-bubble="default" data-speak="لون صديقتي العادة" title="العادة"><span class="swatch" style="background:#fff"></span>العادة</button>
+          <button data-friend-bubble="green" data-speak="صديقتي بالأخضر" title="أخضر"><span class="swatch sw-green"></span>أخضر</button>
+          <button data-friend-bubble="pink" data-speak="صديقتي بالوردي" title="وردي"><span class="swatch sw-pink"></span>وردي</button>
+          <button data-friend-bubble="red" data-speak="صديقتي بالأحمر" title="أحمر"><span class="swatch sw-red"></span>أحمر</button>
+          <button data-friend-bubble="blue" data-speak="صديقتي بالأزرق" title="أزرق"><span class="swatch sw-blue"></span>أزرق</button>
+          <button data-friend-bubble="purple" data-speak="صديقتي بالبنفسجي" title="بنفسجي"><span class="swatch sw-purple"></span>بنفسجي</button>
+          <button data-friend-bubble="gold" data-speak="صديقتي بالذهبي" title="ذهبي"><span class="swatch sw-gold"></span>ذهبي ✨</button>
+          <button data-friend-bubble="silver" data-speak="صديقتي بالفضي" title="فضي"><span class="swatch sw-silver"></span>فضي 🩶</button>
+          <button data-friend-bubble="teal" data-speak="صديقتي بالفيروزي" title="فيروزي"><span class="swatch" style="background:linear-gradient(135deg,#b2dfdb,#00897b)"></span>فيروزي</button>
+          <button data-friend-bubble="orange" data-speak="صديقتي بالبرتقالي" title="برتقالي"><span class="swatch" style="background:linear-gradient(135deg,#ffe0b2,#fb8c00)"></span>برتقالي</button>
+        </div>
+        <p class="note">في المجموعات، كل واحد عندو لون مختلف باسمو باش ما يتخلطوش الرسائل 👥</p>
         <label class="field">نغمة الرنين
           <select id="setRingtone">
             <option value="classic" selected>كلاسيكية</option>

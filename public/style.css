@@ -504,3 +504,22 @@ body.fontcolor-rainbow :where(h1,h2,h3,label,.msg-text,.friend-info,.wa-name,.pa
   background:linear-gradient(90deg,#e53935,#fb8c00,#c9a227,#43a047,#1e88e5,#8e24aa);
   -webkit-background-clip:text;background-clip:text;color:transparent}
 body.fontcolor-white,body.fontcolor-silver{text-shadow:0 1px 2px rgba(0,0,0,.35)}
+
+/* v30: غير مقروءة 🔴 + ميكروفون الأوامر الفوق 🎙️ */
+.friend-row.unread-marked{background:var(--primary-light);border-radius:16px;padding-inline:10px}
+.friend-row.unread-marked .friend-info{font-weight:900}
+.unread-dot{font-size:.85em}
+#voiceCmdBtn.top-mic{flex:none;width:64px;height:64px;border-radius:50%;font-size:2rem;
+  border:3px solid #fff;background:#fff;color:var(--primary);cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);margin-inline-start:auto}
+#voiceCmdBtn.top-mic.listening{background:#ffcdd2;animation:pulseRing 1s infinite}
+.topbar{flex-wrap:wrap}
+
+/* v30: لون رسائلي مقابل لون صديقتي + ألوان المجموعة */
+.wa-messages .bubble,.messages .bubble{background:var(--friend-bg,#ffffff);color:var(--friend-ink,#2b2b2b)}
+.messages .bubble{background:var(--friend-bg,var(--primary-light));color:var(--friend-ink,var(--ink))}
+.wa-messages .bubble.mine,.messages .bubble.mine{background:var(--mine-bg,#ffcdd2);color:var(--mine-ink,#4a0d0d)}
+.messages .bubble.mine{background:var(--mine-bg,var(--primary));color:var(--mine-ink,#ffffff)}
+.wa-messages .bubble.sender-colored{background:var(--sender-bg,#ffffff);color:var(--sender-ink,#2b2b2b)}
+.sender-name{font-weight:900}
+.wa-messages .bubble.deleted-bubble,.messages .bubble.deleted-bubble{background:var(--card)!important;color:var(--muted)!important}

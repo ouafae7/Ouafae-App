@@ -137,6 +137,9 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
   db.exec(`CREATE TABLE IF NOT EXISTS message_hidden(
     user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id));
+  CREATE TABLE IF NOT EXISTS conversation_unread(
+    user_id TEXT NOT NULL, kind TEXT NOT NULL, target_id TEXT NOT NULL,
+    marked_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,target_id));
   CREATE TABLE IF NOT EXISTS pinned_messages(
     user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id))`);
@@ -512,14 +515,28 @@ function badgeCounts(me) {
   const assistantUnread = db.prepare(`SELECT COUNT(*) AS n FROM assistant_messages
     WHERE user_id=? AND sender='assistant' AND read_at IS NULL AND type!='deleted' AND id NOT IN
       (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='assistant')`).get(me.id, me.id).n;
+  const markedChat = db.prepare(`SELECT COUNT(*) AS n FROM conversation_unread cu
+    WHERE cu.user_id=? AND cu.kind='chat' AND NOT EXISTS
+      (SELECT 1 FROM messages m WHERE m.from_id=cu.target_id AND m.to_id=?
+       AND m.read_at IS NULL AND m.type!='deleted')`).get(me.id, me.id).n;
+  const markedGroup = db.prepare(`SELECT COUNT(*) AS n FROM conversation_unread cu
+    WHERE cu.user_id=? AND cu.kind='group' AND NOT EXISTS
+      (SELECT 1 FROM group_messages gm LEFT JOIN group_message_receipts r
+       ON r.message_id=gm.id AND r.user_id=?
+       WHERE gm.group_id=cu.target_id AND gm.from_id!=? AND gm.type!='deleted'
+       AND r.read_at IS NULL)`).get(me.id, me.id, me.id).n;
+  const markedAssistant = db.prepare(`SELECT COUNT(*) AS n FROM conversation_unread cu
+    WHERE cu.user_id=? AND cu.kind='assistant' AND NOT EXISTS
+      (SELECT 1 FROM assistant_messages am WHERE am.user_id=? AND am.assistant_id=cu.target_id
+       AND am.sender='assistant' AND am.read_at IS NULL AND am.type!='deleted')`).get(me.id, me.id).n;
   return {
-    whatsapp: directUnread + groupUnread + incomingReq,
+    whatsapp: directUnread + groupUnread + incomingReq + markedChat + markedGroup,
     facebook: newPosts('facebook') + newVideos('facebook') + notifUnread,
     tiktok: newVideos('tiktok') + newPosts('tiktok'),
     instagram: newVideos('instagram') + newPosts('instagram'),
     youtube: newVideos('youtube') + newPosts('youtube'),
     google: 0,
-    assistants: assistantUnread,
+    assistants: assistantUnread + markedAssistant,
     settings: 0,
   };
 }
@@ -895,6 +912,7 @@ async function handleApi(req, res, url) {
       if (!privateSession(req, me)) return json(res, 401, { error: 'خاص الكود السري' });
       if (route === 'private/messages' && req.method === 'GET') {
         db.prepare("UPDATE private_messages SET read_at=COALESCE(read_at,?) WHERE sender='muse'").run(now());
+        db.prepare(`DELETE FROM conversation_unread WHERE user_id=? AND kind='private' AND target_id='muse'`).run(me.id);
         const rows = db.prepare(
           `SELECT * FROM private_messages WHERE id NOT IN
           (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='private')
@@ -994,6 +1012,8 @@ async function handleApi(req, res, url) {
         seedAssistantWelcome(me.id, assistantId);
         db.prepare(`UPDATE assistant_messages SET read_at=COALESCE(read_at,?)
           WHERE user_id=? AND assistant_id=? AND sender='assistant'`).run(now(), me.id, assistantId);
+        db.prepare(`DELETE FROM conversation_unread WHERE user_id=? AND kind='assistant' AND target_id=?`)
+          .run(me.id, assistantId);
         const rows = db.prepare(`SELECT * FROM assistant_messages
           WHERE user_id=? AND assistant_id=? AND id NOT IN
             (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='assistant')
@@ -1184,7 +1204,9 @@ async function handleApi(req, res, url) {
       for (const f of fr) {
         const otherId = f.requester_id === me.id ? f.addressee_id : f.requester_id;
         const other = getUser(otherId); if (!other) continue;
-        const entry = { friendshipId: f.id, user: pub(other), online: isOnline(otherId) };
+        const entry = { friendshipId: f.id, user: pub(other), online: isOnline(otherId),
+          unreadMarked: !!db.prepare(`SELECT 1 FROM conversation_unread
+            WHERE user_id=? AND kind='chat' AND target_id=?`).get(me.id, otherId) };
         if (f.status === 'accepted') friends.push(entry);
         else if (f.addressee_id === me.id) incoming.push(entry);
         else outgoing.push(entry);
@@ -1206,6 +1228,49 @@ async function handleApi(req, res, url) {
       if (page === 'facebook')
         db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(me.id);
       return json(res, 200, { badges: badgeCounts(me) });
+    }
+
+    // تعليم المحادثة مقروءة ✅ / غير مقروءة 🔴
+    if (route === 'conversations/unread' && req.method === 'GET') {
+      const rows = db.prepare('SELECT kind,target_id FROM conversation_unread WHERE user_id=?').all(me.id);
+      return json(res, 200, { unread: rows.map((r) => ({ kind: r.kind, targetId: r.target_id })) });
+    }
+    const convMark = route.match(/^conversations\/(read|unread)$/);
+    if (convMark && req.method === 'POST') {
+      const { kind, targetId } = await readBody(req);
+      const tid = String(targetId || '');
+      const valid = (kind === 'chat' && areFriends(me.id, tid))
+        || (kind === 'group' && isGroupMember(tid, me.id))
+        || (kind === 'assistant' && !!ASSISTANTS[tid])
+        || (kind === 'private' && tid === 'muse' && !!privateSession(req, me));
+      if (!valid) return json(res, 404, { error: 'المحادثة ما كايناش' });
+      if (convMark[1] === 'unread') {
+        db.prepare('INSERT OR REPLACE INTO conversation_unread VALUES (?,?,?,?)')
+          .run(me.id, kind, tid, now());
+      } else {
+        db.prepare('DELETE FROM conversation_unread WHERE user_id=? AND kind=? AND target_id=?')
+          .run(me.id, kind, tid);
+        if (kind === 'chat') {
+          db.prepare(`UPDATE messages SET delivered_at=COALESCE(delivered_at,?),
+            read_at=COALESCE(read_at,?) WHERE from_id=? AND to_id=?`).run(now(), now(), tid, me.id);
+          sendTo(tid, { type: 'read', userId: me.id, from: pub(me) });
+        } else if (kind === 'group') {
+          db.prepare(`INSERT OR IGNORE INTO group_message_receipts(message_id,user_id,delivered_at,read_at)
+            SELECT id, ?, ?, ? FROM group_messages WHERE group_id=? AND from_id!=?`)
+            .run(me.id, now(), now(), tid, me.id);
+          db.prepare(`UPDATE group_message_receipts SET delivered_at=COALESCE(delivered_at,?),
+            read_at=COALESCE(read_at,?) WHERE user_id=? AND message_id IN
+            (SELECT id FROM group_messages WHERE group_id=?)`).run(now(), now(), me.id, tid);
+          for (const uid of groupMembers(tid))
+            if (uid !== me.id) sendTo(uid, { type: 'group-read', groupId: tid, userId: me.id });
+        } else if (kind === 'assistant') {
+          db.prepare(`UPDATE assistant_messages SET read_at=COALESCE(read_at,?)
+            WHERE user_id=? AND assistant_id=? AND sender='assistant'`).run(now(), me.id, tid);
+        } else if (kind === 'private') {
+          db.prepare("UPDATE private_messages SET read_at=COALESCE(read_at,?) WHERE sender='muse'").run(now());
+        }
+      }
+      return json(res, 200, { ok: true, unread: convMark[1] === 'unread', badges: badgeCounts(me) });
     }
 
     if (route === 'friends/request' && req.method === 'POST') {
@@ -1273,6 +1338,8 @@ async function handleApi(req, res, url) {
       // فتح المحادثة = تقرأت ✓✓ زرقاء عند المرسل (إلا طافي علامات القراءة في الخصوصية)
       db.prepare(`UPDATE messages SET delivered_at=COALESCE(delivered_at,?), read_at=COALESCE(read_at,?)
         WHERE from_id=? AND to_id=?`).run(now(), now(), otherId, me.id);
+      db.prepare(`DELETE FROM conversation_unread WHERE user_id=? AND kind='chat' AND target_id=?`)
+        .run(me.id, otherId);
       sendTo(otherId, { type: 'read', userId: me.id, from: pub(me) });
       const rows = db.prepare(`SELECT * FROM messages WHERE
         ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))
@@ -1359,7 +1426,9 @@ async function handleApi(req, res, url) {
     if (route === 'groups' && req.method === 'GET') {
       const rows = db.prepare(`SELECT g.* FROM groups g JOIN group_members gm ON gm.group_id=g.id
         WHERE gm.user_id=? ORDER BY g.created_at DESC`).all(me.id);
-      return json(res, 200, { groups: rows.map(groupOut) });
+      return json(res, 200, { groups: rows.map((g) => ({ ...groupOut(g),
+        unreadMarked: !!db.prepare(`SELECT 1 FROM conversation_unread
+          WHERE user_id=? AND kind='group' AND target_id=?`).get(me.id, g.id) })) });
     }
     if (route === 'groups' && req.method === 'POST') {
       const body = await readBody(req);
@@ -1420,6 +1489,8 @@ async function handleApi(req, res, url) {
           read_at=COALESCE(read_at,?) WHERE user_id=? AND message_id IN
           (SELECT id FROM group_messages WHERE group_id=?)`).run(now(), now(), me.id, gid);
         for (const uid of senders) sendTo(uid, { type: 'group-read', groupId: gid, userId: me.id });
+        db.prepare(`DELETE FROM conversation_unread WHERE user_id=? AND kind='group' AND target_id=?`)
+          .run(me.id, gid);
         const rows = db.prepare(
           `SELECT * FROM group_messages WHERE group_id=? AND id NOT IN
           (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='group')

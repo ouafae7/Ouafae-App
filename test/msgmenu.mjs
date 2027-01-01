@@ -19,7 +19,7 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v29', sw.includes("const CACHE = 'wafaa-v29'"));
+check('sw v30', sw.includes("const CACHE = 'wafaa-v30'"));
 check('long-press + contextmenu + menu button', app.includes('openMsgMenu')
   && app.includes('contextmenu') && app.includes('msg-menu-btn') && app.includes('550'));
 check('menu options labels', ['حذف لدى الجميع','حذف لديّ','تغيير الصوت','رد','تحويل',
@@ -37,7 +37,19 @@ check('color themes ui', ['gold','silver','rainbow','pink','red','blue','green',
 check('color themes css + saved + spoken', css.includes('body.color-theme-gold')
   && css.includes('body.color-theme-silver') && css.includes('body.color-theme-rainbow')
   && app.includes('settings.colorTheme') && app.includes('لون التطبيق: '));
-check('changelog v29', app.includes("APP_VERSION = 'wafaa-v29'")
+check('unread mark ui+spoken read status', app.includes('تعليم كمقروءة')
+  && app.includes('تعليم كغير مقروءة') && app.includes('openConvMenu')
+  && app.includes('هاد الرسالة مقروءة') && app.includes('غير مقروءة بعد')
+  && css.includes('unread-marked'));
+check('top mic voice commands', html.includes('id="voiceCmdBtn" class="top-mic"')
+  && css.includes('#voiceCmdBtn.top-mic') && app.includes('محادثة مع')
+  && app.includes("setColorTheme('gold')") && app.includes('ما كيدعمش الأوامر الصوتية'));
+check('bubble colors mine vs friend + group sender', html.includes('id="setMyBubble"')
+  && html.includes('id="setFriendBubble"') && html.includes('data-my-bubble="gold"')
+  && html.includes('data-friend-bubble="silver"') && css.includes('--mine-bg')
+  && css.includes('--friend-bg') && css.includes('sender-colored')
+  && app.includes('SENDER_COLORS') && app.includes('لون رسائلي'));
+check('changelog v30', app.includes("APP_VERSION = 'wafaa-v30'")
   && app.includes('اضغطي مطولاً') && app.includes('بملء الشاشة') && app.includes('ثيمات ألوان'));
 check('personalization ui', html.includes('التخصيص') && html.includes('id="setFontFamily"')
   && html.includes('id="setFontColor"') && html.includes('id="setAppBg"')
@@ -169,12 +181,55 @@ check('private hidden for me', !ph.some((m) => m.id === pm.id));
 
 // ثيم محفوظ عند المستخدم
 await api('/api/me', { token: A.token, body: { settings: { colorTheme: 'gold',
-  fontFamily: 'amiri', fontColor: 'darkred', appBg: 'rainbow', fontSize: 'big' } } });
+  fontFamily: 'amiri', fontColor: 'darkred', appBg: 'rainbow', fontSize: 'big',
+  myBubble: 'green', friendBubble: 'blue' } } });
 const st = (await api('/api/state', { token: A.token })).data;
 check('color theme saved per user', st.settings.colorTheme === 'gold');
 check('personalization saved per user', st.settings.fontFamily === 'amiri'
   && st.settings.fontColor === 'darkred' && st.settings.appBg === 'rainbow'
-  && st.settings.fontSize === 'big');
+  && st.settings.fontSize === 'big' && st.settings.myBubble === 'green'
+  && st.settings.friendBubble === 'blue');
+
+// تعليم مقروءة/غير مقروءة + البادجة
+{
+  const before = (await api('/api/badges', { token: A.token })).data.badges.whatsapp;
+  let r = await api('/api/conversations/unread', { token: A.token,
+    body: { kind: 'chat', targetId: B.user.id } });
+  check('mark chat unread + badge+1', r.status === 200
+    && r.data.badges.whatsapp === before + 1);
+  const stA = (await api('/api/state', { token: A.token })).data;
+  check('state unreadMarked', stA.friends.find((f) => f.user.id === B.user.id).unreadMarked === true);
+  const list = (await api('/api/conversations/unread', { token: A.token })).data.unread;
+  check('unread list', list.some((x) => x.kind === 'chat' && x.targetId === B.user.id));
+  r = await api('/api/conversations/read', { token: A.token,
+    body: { kind: 'chat', targetId: B.user.id } });
+  check('mark chat read + badge back', r.status === 200 && r.data.badges.whatsapp === before);
+  // رسالة جديدة غير مقروءة: التعليم ما كيضاعفش البادجة، والمقروءة كتمسحها
+  await api('/api/messages', { token: B.token, body: { toId: A.user.id, text: 'جديدة' } });
+  const withNew = (await api('/api/badges', { token: A.token })).data.badges.whatsapp;
+  r = await api('/api/conversations/unread', { token: A.token,
+    body: { kind: 'chat', targetId: B.user.id } });
+  check('mark unread no double badge', r.data.badges.whatsapp === withNew);
+  r = await api('/api/conversations/read', { token: A.token,
+    body: { kind: 'chat', targetId: B.user.id } });
+  check('mark read clears actual unread', r.data.badges.whatsapp === withNew - 1);
+  // مجموعة ومساعد وغريب
+  r = await api('/api/conversations/unread', { token: A.token,
+    body: { kind: 'group', targetId: grp.id } });
+  check('mark group unread', r.status === 200);
+  const gl = (await api('/api/groups', { token: A.token })).data.groups;
+  check('group unreadMarked', gl.find((g) => g.id === grp.id).unreadMarked === true);
+  await api('/api/conversations/read', { token: A.token, body: { kind: 'group', targetId: grp.id } });
+  r = await api('/api/conversations/unread', { token: A.token,
+    body: { kind: 'assistant', targetId: 'teacher' } });
+  check('mark assistant unread badge', r.status === 200 && r.data.badges.assistants >= 1);
+  await api('/api/conversations/read', { token: A.token, body: { kind: 'assistant', targetId: 'teacher' } });
+  r = await api('/api/conversations/unread', { token: C.token,
+    body: { kind: 'group', targetId: 'nope' } });
+  check('mark unknown conversation 404', r.status === 404);
+  r = await api('/api/conversations/unread', { body: { kind: 'chat', targetId: B.user.id } });
+  check('mark anon 401', r.status === 401);
+}
 
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

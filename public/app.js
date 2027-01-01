@@ -3,11 +3,14 @@ const $ = (s) => document.querySelector(s);
 const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'classic',
   autoplay:true, voiceGuide:true, vibration:true, notifications:false, acceptRequests:true,
   voiceEffect:'natural', chatBg:'default', night:false, pinned:[], showLikes:true, readReceipts:true,
-  colorTheme:'pages', fontFamily:'default', fontColor:'default', appBg:'default' };
+  colorTheme:'pages', fontFamily:'default', fontColor:'default', appBg:'default',
+  myBubble:'default', friendBubble:'default' };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
 let state = { friends:[], incoming:[], outgoing:[], blocked:[] };
 let selectedFriend = null, chatFriend = null, ws = null, wsRetry = 0;
+let markedUnread = new Set();
+const convKey = (kind, target) => kind + ':' + target;
 let playedVoices = new Set(JSON.parse(localStorage.getItem('wafaa_played') || '[]'));
 let voiceQueue = [], currentVoice = null, bannerFrom = null;
 let ringCtx = null, ringTimer = null, incomingRingFrom = null, outgoingRingTo = null;
@@ -100,6 +103,25 @@ function applySettings() {
     b.classList.toggle('active', b.dataset.fontColor === (settings.fontColor || 'default')));
   document.querySelectorAll('[data-app-bg]').forEach((b) =>
     b.classList.toggle('active', b.dataset.appBg === (settings.appBg || 'default')));
+  const BUBBLE = { green:['#c8e6c9','#0f3d24'], pink:['#ffd6e8','#4a1030'],
+    red:['#ffcdd2','#4d0d0d'], blue:['#bbdefb','#0d2b52'], purple:['#e1bee7','#2c1454'],
+    gold:['#ffe9a8','#4a3200'], silver:['#eceff1','#263238'], teal:['#b2dfdb','#004d40'],
+    orange:['#ffe0b2','#4e2600'] };
+  const setBubbleVars = (prefix, key) => {
+    const v = BUBBLE[key];
+    if (v) { document.documentElement.style.setProperty(prefix + '-bg', v[0]);
+      document.documentElement.style.setProperty(prefix + '-ink', v[1]); }
+    else { document.documentElement.style.removeProperty(prefix + '-bg');
+      document.documentElement.style.removeProperty(prefix + '-ink'); }
+  };
+  setBubbleVars('--mine', settings.myBubble || 'default');
+  setBubbleVars('--friend', settings.friendBubble || 'default');
+  const mb = $('#setMyBubble'); if (mb) mb.value = settings.myBubble || 'default';
+  const fb = $('#setFriendBubble'); if (fb) fb.value = settings.friendBubble || 'default';
+  document.querySelectorAll('[data-my-bubble]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.myBubble === (settings.myBubble || 'default')));
+  document.querySelectorAll('[data-friend-bubble]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.friendBubble === (settings.friendBubble || 'default')));
   $('#setRingtone').value = settings.ringtone;
   $('#setAutoplay').checked = settings.autoplay; $('#setVoiceGuide').checked = settings.voiceGuide !== false; $('#setVibration').checked = settings.vibration;
   $('#setVoiceEffect').value = settings.voiceEffect || 'natural';
@@ -127,6 +149,8 @@ async function refreshState() {
     localStorage.setItem('wafaa_font_small_v4', '1');
     if (settings.fontSize !== 'small') { settings.fontSize = 'small'; saveSettings(); }
   }
+  try { const { unread } = await api('/api/conversations/unread');
+    markedUnread = new Set(unread.map((x) => convKey(x.kind, x.targetId))); } catch {}
   applySettings(); renderAll(); if (state.badges) renderBadges(state.badges, false);
   if (me && !welcomeDone) {
     welcomeDone = true;
@@ -149,9 +173,10 @@ function renderMyAvatar() {
 }
 function friendRow(f, withActions = true) {
   const u = f.user;
-  return `<div class="friend-row">
+  const marked = f.unreadMarked || markedUnread.has(convKey('chat', u.id));
+  return `<div class="friend-row${marked ? ' unread-marked' : ''}" data-conv-kind="chat" data-conv-target="${u.id}" data-conv-name="${esc(u.name)}">
     ${avatarHtml(u, f.online)}
-    <div class="friend-info"><div>${esc(u.name)}</div>
+    <div class="friend-info"><div>${esc(u.name)}${marked ? ' <span class="unread-dot" title="غير مقروءة">🔴</span>' : ''}</div>
     <div class="presence-line ${f.online ? 'online' : 'offline'}" data-speak="${esc(u.name)} ${f.online ? 'متصل الآن' : 'غير متصل'}" title="${f.online ? 'متصل الآن' : 'غير متصل'}">${presenceText(f.online, u.lastSeen)}</div></div>
     ${withActions ? `<button class="btn ring-btn icon-only" data-ring="${u.id}" aria-label="صوني" title="صوني" data-speak="صوني">📞</button>
     <button class="btn icon-only" data-chat="${u.id}" aria-label="محادثة" title="محادثة" data-speak="محادثة">💬</button>
@@ -1015,11 +1040,15 @@ const ASSISTANTS = [
 ];
 let currentAssistant = null, assistantPoll = null, assistantSeenVoices = null;
 function renderAssistants() {
-  $('#assistantsList').innerHTML = ASSISTANTS.map((a) => `<div class="friend-row">
+  $('#assistantsList').innerHTML = ASSISTANTS.map((a) => {
+    const kind = a.id === 'muse' ? 'private' : 'assistant';
+    const target = a.id === 'muse' ? 'muse' : a.id;
+    const marked = markedUnread.has(convKey(kind, target));
+    return `<div class="friend-row${marked ? ' unread-marked' : ''}" data-conv-kind="${kind}" data-conv-target="${target}" data-conv-name="${esc(a.name)}">
     <div class="avatar">${a.icon}</div>
-    <div class="friend-info"><div>${esc(a.name)}</div>
+    <div class="friend-info"><div>${esc(a.name)}${marked ? ' <span class="unread-dot">🔴</span>' : ''}</div>
     <div class="offline">${esc(a.desc)}</div></div>
-    <button class="btn primary icon-only" data-assistant="${a.id}" aria-label="هضري معاها" title="هضري معاها" data-speak="هضري معاها">💬</button></div>`).join('');
+    <button class="btn primary icon-only" data-assistant="${a.id}" aria-label="هضري معاها" title="هضري معاها" data-speak="هضري معاها">💬</button></div>`; }).join('');
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-assistant]');
@@ -1378,8 +1407,8 @@ async function loadGroups() {
     const { groups } = await api('/api/groups');
     groupsCache = groups;
     $('#groupsList').innerHTML = groups.length ? groups.map((g) => `
-      <div class="friend-row"><div class="avatar">👥</div>
-        <div class="friend-info"><div>${esc(g.name)}</div>
+      <div class="friend-row${(g.unreadMarked || markedUnread.has(convKey('group', g.id))) ? ' unread-marked' : ''}" data-conv-kind="group" data-conv-target="${g.id}" data-conv-name="${esc(g.name)}"><div class="avatar">👥</div>
+        <div class="friend-info"><div>${esc(g.name)}${(g.unreadMarked || markedUnread.has(convKey('group', g.id))) ? ' <span class="unread-dot">🔴</span>' : ''}</div>
         <div class="offline">${g.members.length} أعضاء: ${g.members.map((u) => esc(u.name)).join('، ')}</div></div>
         <button class="btn primary icon-only" data-group="${g.id}" aria-label="دخلي" title="دخلي" data-speak="دخلي">💬</button></div>`).join('')
       : '<p class="note">ما عندك حتى مجموعة دابا.</p>';
@@ -1406,17 +1435,27 @@ function groupMsgHtml(m) {
   const mine = m.fromId === me.id;
   const ticks = (mine && m.type !== 'deleted')
     ? ticksHtml(m.status).replace('data-speak="', `data-speak="قراها ${m.readCount || 0} من ${(m.memberCount || 1) - 1}، `) : '';
-  const who = mine ? '' : `<div class="voice-label">${esc(m.from ? m.from.name : '')}</div>`;
+  const SENDER_COLORS = [['#c8e6c9','#0f3d24'],['#bbdefb','#0d2b52'],['#ffe0b2','#4e2600'],
+    ['#e1bee7','#2c1454'],['#b2dfdb','#004d40'],['#ffcdd2','#4d0d0d'],
+    ['#fff9c4','#4a3a00'],['#d7ccc8','#3e2723']];
+  let senderStyle = '', senderInk = '';
+  if (!mine && m.fromId) {
+    let hash = 0; for (const ch of m.fromId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const [bg, ink] = SENDER_COLORS[hash % SENDER_COLORS.length];
+    senderStyle = ` style="--sender-bg:${bg};--sender-ink:${ink}"`;
+    senderInk = ink;
+  }
+  const who = mine ? '' : `<div class="voice-label sender-name" style="color:${senderInk}">${esc(m.from ? m.from.name : '')}</div>`;
   const delBtn = mine ? `<button class="del-btn" title="حذف للجميع" data-delkind="group" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-gmid="${m.id}" ${msgData(m)}>🚫 تحذفات الرسالة<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
   if (m.type === 'sticker')
-    return `<div class="bubble sticker-bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}" ${msgData(m)}>${who}<span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
+    return `<div class="bubble sticker-bubble ${mine ? 'mine' : 'sender-colored'}"${mine ? '' : senderStyle} data-gmid="${m.id}" ${msgData(m)}>${who}<span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
   if (m.type === 'photo')
-    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}" ${msgData(m)}>${who}<img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
+    return `<div class="bubble ${mine ? 'mine' : 'sender-colored'}"${mine ? '' : senderStyle} data-gmid="${m.id}" ${msgData(m)}>${who}<img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
   if (m.type === 'voice')
-    return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}" ${msgData(m)}>${who}<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
-  return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}" ${msgData(m)}>${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
+    return `<div class="bubble ${mine ? 'mine' : 'sender-colored'}"${mine ? '' : senderStyle} data-gmid="${m.id}" ${msgData(m)}>${who}<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
+  return `<div class="bubble ${mine ? 'mine' : 'sender-colored'}"${mine ? '' : senderStyle} data-gmid="${m.id}" ${msgData(m)}>${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
 }
 async function refreshGroupMessages() {
   if (!currentGroup) return;
@@ -2101,7 +2140,16 @@ function openMsgMenu(info) {
     await msgApi(info, 'delete-me');
     info.bubble.remove();
     done('تحذفات الرسالة لديك 🗑️'); } });
-  showMsgSheet('اختيارات الرسالة', opts);
+  const readSpoken = !info.mine ? 'هاد الرسالة مقروءة'
+    : info.kind === 'group' && info.memberCount
+      ? (Number(info.readCount || 0) >= Math.max(0, Number(info.memberCount) - 1)
+          && Number(info.memberCount) > 1
+          ? 'هاد الرسالة مقروءة من عند كلشي'
+          : `هاد الرسالة غير مقروءة من عند كلشي، قراها ${info.readCount || 0} من ${Math.max(0, Number(info.memberCount) - 1)}`)
+      : (info.status === 'read' || info.readAt) ? 'هاد الرسالة مقروءة ✓✓'
+      : info.status === 'delivered' || info.deliveredAt ? 'هاد الرسالة وصلات ولكن غير مقروءة بعد'
+      : 'هاد الرسالة تصيفطات وغير مقروءة بعد';
+  showMsgSheet('اختيارات الرسالة، ' + readSpoken, opts);
   msgMenuInfo = info;
 }
 const VOICE_PRESETS = [['girl','بنت 👧'],['boy','ولد 👦'],['child','طفل صغير 🧒'],
@@ -2192,6 +2240,47 @@ new MutationObserver(() => {
   });
 }).observe(document.body, { childList: true, subtree: true });
 
+// ---------- تعليم المحادثة مقروءة ✅ / غير مقروءة 🔴 ----------
+async function markConversation(kind, targetId, name, read) {
+  const path = '/api/conversations/' + (read ? 'read' : 'unread');
+  const opts = { method:'POST', body: JSON.stringify({ kind, targetId }) };
+  const r = kind === 'private' ? await privateApi(path, opts) : await api(path, opts);
+  if (read) markedUnread.delete(convKey(kind, targetId));
+  else markedUnread.add(convKey(kind, targetId));
+  if (r.badges) renderBadges(r.badges, false);
+  renderAll(); loadGroups(); renderAssistants();
+  const msg = read ? `تعلمات محادثة ${name} كمقروءة ✅` : `تعلمات محادثة ${name} كغير مقروءة 🔴`;
+  toast(msg); guideSpeak(msg, true);
+}
+function openConvMenu(kind, targetId, name) {
+  const marked = markedUnread.has(convKey(kind, targetId));
+  const readOpt = { icon:'✅', label:'تعليم كمقروءة', run: async () => {
+    closeMsgMenu(); await markConversation(kind, targetId, name, true); } };
+  const unreadOpt = { icon:'🔴', label:'تعليم كغير مقروءة', run: async () => {
+    closeMsgMenu(); await markConversation(kind, targetId, name, false); } };
+  showMsgSheet(`محادثة ${name}`, marked ? [readOpt, unreadOpt] : [unreadOpt, readOpt]);
+}
+let convPressTimer = null, convPressFired = false;
+document.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('[data-conv-kind]');
+  if (!row || e.target.closest('button,input,a')) return;
+  convPressFired = false;
+  clearTimeout(convPressTimer);
+  convPressTimer = setTimeout(() => { convPressFired = true;
+    openConvMenu(row.dataset.convKind, row.dataset.convTarget, row.dataset.convName); }, 550);
+});
+['pointerup','pointercancel'].forEach((ev) =>
+  document.addEventListener(ev, () => clearTimeout(convPressTimer)));
+document.addEventListener('click', (e) => {
+  if (convPressFired) { convPressFired = false; e.preventDefault(); e.stopPropagation(); }
+}, true);
+document.addEventListener('contextmenu', (e) => {
+  const row = e.target.closest('[data-conv-kind]');
+  if (!row || e.target.closest('.bubble')) return;
+  e.preventDefault();
+  openConvMenu(row.dataset.convKind, row.dataset.convTarget, row.dataset.convName);
+});
+
 // ---------- ثيمات الألوان 🎨 ----------
 const COLOR_THEMES = { pages:'ألوان الصفحات', gold:'ذهبي ✨', silver:'فضي 🩶',
   rainbow:'ألوان مختلطة 🌈', pink:'وردي 🌸', red:'أحمر ❤️', blue:'أزرق 💙',
@@ -2242,14 +2331,30 @@ document.querySelectorAll('[data-app-bg]').forEach((b) =>
   const el = $(sel);
   if (el) el.addEventListener('change', () => setPersonal(key, el.value, names, label));
 });
+const BUBBLE_NAMES = { default:'العادة', green:'أخضر', pink:'وردي', red:'أحمر',
+  blue:'أزرق', purple:'بنفسجي', gold:'ذهبي', silver:'فضي', teal:'فيروزي', orange:'برتقالي' };
+document.querySelectorAll('[data-my-bubble]').forEach((b) =>
+  b.addEventListener('click', () => setPersonal('myBubble', b.dataset.myBubble, BUBBLE_NAMES, 'لون رسائلي')));
+document.querySelectorAll('[data-friend-bubble]').forEach((b) =>
+  b.addEventListener('click', () => setPersonal('friendBubble', b.dataset.friendBubble, BUBBLE_NAMES, 'لون رسائل صديقتي')));
+[['#setMyBubble','myBubble','لون رسائلي'],
+ ['#setFriendBubble','friendBubble','لون رسائل صديقتي']].forEach(([sel, key, label]) => {
+  const el = $(sel);
+  if (el) el.addEventListener('change', () => setPersonal(key, el.value, BUBBLE_NAMES, label));
+});
 const fontSizeEl = $('#setFontSize');
 if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v29';
+const APP_VERSION = 'wafaa-v30';
 const CHANGELOG = [
-  { version:'wafaa-v29', title:'الجديد ✨', items:[
+  { version:'wafaa-v30', title:'الجديد ✨', items:[
+    'اضغطي مطولاً على أي محادثة في اللائحة وعلميها مقروءة ✅ ولا غير مقروءة 🔴، والبادجة الحمراء كتبدل',
+    'زر ميكروفون كبير 🎙️ الفوق ديما باين: اضغطي وهضري، بحال «ذهبي»، «خط كبير»، «محادثة مع…»، «المفضلة»، «الصلاة»',
+    'رسائلك بلون ورسائل صديقتك بلون آخر 💬، وفي المجموعات كل واحد بلونو، وتقدري تختاري الألوان في التخصيص',
+  ]},
+  { version:'wafaa-v29', title:'قبل', items:[
     'اضغطي مطولاً على أي رسالة ولا مقطع صوتي وغادي يطلعو ليك الاختيارات: حذف لدى الجميع، حذف لديّ، تغيير الصوت 🎙️، رد، تحويل، مفضلة، نسخ، تثبيت ومعلومات',
     'تقدري تعدلي رسالتك المكتوبة ✏️ في ربع ساعة، وتبدلي صوت مقطعك وتسمعيه قبل ما يتأكد',
     'المحادثة ولات بملء الشاشة 📱: غير المحادثة بوحدها، وسهم الرجوع كيرجعك للصفحات',
@@ -2443,6 +2548,46 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
 (function extrasV24() {
   // 1) أوامر صوتية 🎙️
   const COMMANDS = [
+    [/محادثتي الخاصة|ميوز/, () => { if (privateToken) openPrivateChat();
+      else { showPage(7, true); toast('🔒 دخلي الكود السري في الإعدادات'); guideSpeak('دخلي الكود السري في الإعدادات', true); } }],
+    [/المعلمة/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'teacher'))],
+    [/الحكواتية|قصة/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'story'))],
+    [/المترجمة|ترجم/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'translator'))],
+    [/الشيف|وصفة|طبخ/, () => openAssistant(ASSISTANTS.find((x) => x.id === 'chef'))],
+    [/خط (كبير بزاف|كبير|صغير|عادي)/, (t) => {
+      const size = t.includes('بزاف') ? 'huge' : t.includes('كبير') ? 'big'
+        : t.includes('صغير') ? 'small' : 'normal';
+      settings.fontSize = size; saveSettings();
+      guideSpeak('حجم الخط: ' + { huge:'كبير بزاف', big:'كبير', small:'صغير', normal:'عادي' }[size], true); }],
+    [/خط (القاهرة|تجول|المراعي|أميري|النسخ|نسخ|تاهوما)/, (t) => {
+      const fam = t.includes('القاهرة') ? 'cairo' : t.includes('تجول') ? 'tajawal'
+        : t.includes('المراعي') ? 'almarai' : t.includes('أميري') ? 'amiri'
+        : t.includes('تاهوما') ? 'tahoma' : 'naskh';
+      setPersonal('fontFamily', fam, FONT_FAMILIES, 'نوع الخط'); }],
+    [/خط (ذهبي|فضي|أحمر|وردي|أزرق|أخضر|بنفسجي|أسود|أبيض|مختلط)/, (t) => {
+      const c = t.includes('ذهبي') ? 'gold' : t.includes('فضي') ? 'silver'
+        : t.includes('أحمر') ? 'red' : t.includes('وردي') ? 'pink'
+        : t.includes('أزرق') ? 'blue' : t.includes('أخضر') ? 'green'
+        : t.includes('بنفسجي') ? 'purple' : t.includes('أسود') ? 'black'
+        : t.includes('أبيض') ? 'white' : 'rainbow';
+      setPersonal('fontColor', c, FONT_COLORS, 'لون الخط'); }],
+    [/خلفية (ذهبية|فضية|مختلطة|وردية|زرقاء|خضراء|بنفسجية|بيج|ليلية)/, (t) => {
+      const b = t.includes('ذهبية') ? 'gold' : t.includes('فضية') ? 'silver'
+        : t.includes('مختلطة') ? 'rainbow' : t.includes('وردية') ? 'pink'
+        : t.includes('زرقاء') ? 'blue' : t.includes('خضراء') ? 'green'
+        : t.includes('بنفسجية') ? 'purple' : t.includes('بيج') ? 'beige' : 'night';
+      setPersonal('appBg', b, APP_BGS, 'خلفية التطبيق'); }],
+    [/ألوان الصفحات/, () => setColorTheme('pages')],
+    [/ذهبي/, () => setColorTheme('gold')],
+    [/فضي/, () => setColorTheme('silver')],
+    [/مختلطة|قوس قزح|ألوان كثيرة/, () => setColorTheme('rainbow')],
+    [/وردي/, () => setColorTheme('pink')],
+    [/بنفسجي/, () => setColorTheme('purple')],
+    [/ليلي|الليل/, () => setColorTheme('night')],
+    [/أحمر/, () => setColorTheme('red')],
+    [/أزرق/, () => setColorTheme('blue')],
+    [/أخضر/, () => setColorTheme('green')],
+    [/رجوع|رجعني/, () => { exitChatFull(); showPage(0); }],
     [/واتساب|المحادثات|الأصدقاء/, () => showPage(0)],
     [/فيسبوك/, () => showPage(1)],
     [/تيك ?توك|الفيديوهات|الريلز/, () => showPage(2)],
@@ -2460,8 +2605,20 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
     [/التحديث|الجديد|حدث/, () => { showPage(7, true); setTimeout(() => checkForUpdate(true), 80); }],
   ];
   window.voiceCommand = (text) => {
-    const t = String(text || '');
-    for (const [re, fn] of COMMANDS) if (re.test(t)) { fn(); return true; }
+    const t = String(text || '').trim();
+    const chatMatch = t.match(/(?:محادثة مع|هضري مع|هضر مع|كلمي|كلم)\s+(.+)/);
+    if (chatMatch) {
+      const name = chatMatch[1].trim();
+      const friend = state.friends.find((f) => f.user.name.includes(name)
+        || name.includes(f.user.name));
+      if (friend) { openChat(friend.user); return true; }
+      const asst = ASSISTANTS.find((x) => x.id !== 'muse' && name.includes(x.name));
+      if (asst) { openAssistant(asst); return true; }
+      toast(`ما لقيتش محادثة مع ${name}`);
+      guideSpeak(`ما لقيتش محادثة مع ${name}`, true);
+      return true;
+    }
+    for (const [re, fn] of COMMANDS) if (re.test(t)) { fn(t); return true; }
     return false;
   };
   const vcBtn = $('#voiceCmdBtn');
@@ -2474,7 +2631,7 @@ document.querySelectorAll('.icon-only-title').forEach((el) =>
       const alts = [...e.results[0]].map((a) => a.transcript);
       if (!alts.some((a) => window.voiceCommand(a))) {
         toast('ما فهمتش، عاودي: واتساب، فيسبوك، المفضلة…');
-        guideSpeak('ما فهمتش، عاودي قولي اسم الصفحة', true);
+        guideSpeak('ما فهمتش، عاودي: واتساب، ذهبي، محادثة مع اسم الصديقة', true);
       }
     };
     rec.onerror = () => { toast('🎙️ ما تسمعش الصوت، عاودي المحاولة'); };
