@@ -227,3 +227,11 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .vfilter-vivid{filter:saturate(1.9) contrast(1.15)}
 #callOverlay video{width:100%;max-height:45vh;border-radius:14px;background:#300}
 #localVideo{max-height:18vh}
+.platform-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.platform-tile{font:inherit;font-weight:900;font-size:1.6rem;border:2px solid #c62828;background:#fff5f5;color:#8e0000;border-radius:16px;padding:12px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.platform-tile span{font-size:.85rem}
+.platform-tile:active{background:#c62828;color:#fff}
+.platform-card{border:2px solid rgba(198,40,40,.35)}
+.platform-label{display:inline-flex;align-items:center;gap:6px;font-size:1rem}
+.platform-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.platform-actions a{text-decoration:none;display:inline-block}

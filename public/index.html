@@ -53,7 +53,17 @@
   </section>
 
   <div id="mainUi" class="hidden">
-    <section id="tab-home" class="tab">
+        <section id="tab-home" class="tab">
+      <div class="card">
+        <h2>المنصات 🌐</h2>
+        <div class="platform-tiles">
+          <button class="platform-tile" data-platform-tile="google">🔍<span>جوجل</span></button>
+          <button class="platform-tile" data-platform-tile="tiktok">🎵<span>تيك توك</span></button>
+          <button class="platform-tile" data-platform-tile="facebook">👍<span>فيسبوك</span></button>
+          <button class="platform-tile" data-platform-tile="instagram">📸<span>إنستغرام</span></button>
+        </div>
+        <p class="note">اضغطي على إنستغرام باش تشوفي الفيديوهات، وعلى جوجل باش تقلبي في خانة البحث.</p>
+      </div>
       <div class="card">
         <h2>الحالات 🌅</h2>
         <div id="statusStrip" class="status-strip"></div>
@@ -215,6 +225,63 @@
         <p class="note">فيديو قصير حتى 3 دقائق، وكيشوفوه غير أصدقائك. اضغطي على الفيديو باش يخدم الصوت.</p>
       </div>
       <div id="videoFeed" class="video-feed"></div>
+    </section>
+
+    <section id="tab-platforms" class="tab hidden">
+      <div class="card">
+        <h2>المنصات 🌐</h2>
+        <p class="note">جوجل، تيك توك، فيسبوك، إنستغرام — كل خانة بوحدها. البحث كيتحل في المنصة نفسها.</p>
+      </div>
+      <div class="card platform-card" id="platform-google">
+        <h2><span class="bubble platform-label"><span class="msg-text">جوجل 🔍</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></h2>
+        <div class="video-search">
+          <input id="platformSearch-google" type="text" placeholder="🔍 قلب في جوجل...">
+          <button class="btn primary small" data-platform-search="google">قلّبي 🔍</button>
+        </div>
+        <div class="platform-actions">
+          <button class="btn small" data-google-kind="search">بحث 🔍</button>
+          <button class="btn small" data-google-kind="images">صور 🖼️</button>
+          <button class="btn small" data-google-kind="videos">فيديو 🎬</button>
+          <button class="btn small" data-google-kind="news">أخبار 📰</button>
+        </div>
+        <p class="note">كيتحل في جوجل ↗️، ويمكن يطلب ليك تسجلي الدخول تماك.</p>
+      </div>
+      <div class="card platform-card" id="platform-tiktok">
+        <h2><span class="bubble platform-label"><span class="msg-text">تيك توك 🎵</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></h2>
+        <div class="video-search">
+          <input id="platformSearch-tiktok" type="text" placeholder="🎵 قلب في تيك توك...">
+          <button class="btn primary small" data-platform-search="tiktok">قلّبي 🔍</button>
+        </div>
+        <div class="platform-actions">
+          <a class="btn small" href="https://www.tiktok.com/" target="_blank" rel="noopener">فيديوهات تيك توك 🎵</a>
+          <button class="btn small" data-platform-videos="tiktok">فيديوهات التطبيق 🎬</button>
+        </div>
+        <p class="note">كيتحل في تيك توك ↗️، ويمكن يطلب ليك تسجلي الدخول تماك.</p>
+      </div>
+      <div class="card platform-card" id="platform-facebook">
+        <h2><span class="bubble platform-label"><span class="msg-text">فيسبوك 👍</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></h2>
+        <div class="video-search">
+          <input id="platformSearch-facebook" type="text" placeholder="👍 قلب على فيديو في فيسبوك...">
+          <button class="btn primary small" data-platform-search="facebook">قلّبي 🔍</button>
+        </div>
+        <div class="platform-actions">
+          <a class="btn small" href="https://www.facebook.com/watch/" target="_blank" rel="noopener">فيديوهات فيسبوك 👍</a>
+          <button class="btn small" data-platform-videos="facebook">فيديوهات التطبيق 🎬</button>
+        </div>
+        <p class="note">كيتحل في فيسبوك ↗️، ويمكن يطلب ليك تسجلي الدخول تماك.</p>
+      </div>
+      <div class="card platform-card" id="platform-instagram">
+        <h2><span class="bubble platform-label"><span class="msg-text">إنستغرام 📸</span><button class="speak-btn" title="اسمع" aria-label="اسمع">🔊</button></span></h2>
+        <div class="video-search">
+          <input id="platformSearch-instagram" type="text" placeholder="📸 قلب في إنستغرام...">
+          <button class="btn primary small" data-platform-search="instagram">قلّبي 🔍</button>
+        </div>
+        <div class="platform-actions">
+          <button class="btn primary small" data-platform-videos="instagram">شوفي الفيديوهات 🎬</button>
+          <a class="btn small" href="https://www.instagram.com/reels/" target="_blank" rel="noopener">ريلز إنستغرام 📸</a>
+        </div>
+        <p class="note">كيتحل في إنستغرام ↗️، ويمكن يطلب ليك تسجلي الدخول تماك.</p>
+      </div>
     </section>
 
     <section id="tab-code" class="tab hidden">
@@ -437,6 +504,7 @@
       <button data-tab="chat" class="nav-btn">💬<span>المحادثات</span></button>
       <button data-tab="assistants" class="nav-btn">🤖<span>المساعدون</span></button>
       <button data-tab="videos" class="nav-btn">🎬<span>الفيديوهات</span></button>
+      <button data-tab="platforms" class="nav-btn">🌐<span>المنصات</span></button>
       <button data-tab="code" class="nav-btn">🔳<span>الكود</span></button>
       <button data-tab="settings" class="nav-btn">⚙️<span>الإعدادات</span></button>
     </nav>
@@ -445,6 +513,7 @@
   <div id="toast" class="toast hidden"></div>
 </main>
 <script src="/voicefx.js"></script>
+<script src="/platforms.js"></script>
 <script src="/app.js"></script>
 <script src="/features.js"></script>
 </body>

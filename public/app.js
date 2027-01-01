@@ -133,7 +133,7 @@ function findFriend(uid) { return state.friends.find((f) => f.user.id === uid)?.
 
 // ---------- tabs ----------
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', assistants:'المساعدون', videos:'الفيديوهات', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
+const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', assistants:'المساعدون', videos:'الفيديوهات', platforms:'المنصات: جوجل، تيك توك، فيسبوك، إنستغرام', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
 function showTab(name, silent = false) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
   $('#tab-' + name).classList.remove('hidden');
@@ -1324,6 +1324,41 @@ document.querySelectorAll('[data-schedule-confirm]').forEach((b) => b.addEventLi
   } catch (err) { toast(err.message); }
 }));
 
+
+
+// ---------- المنصات 🌐 جوجل/تيك توك/فيسبوك/إنستغرام ----------
+function openPlatformSearch(key, kind) {
+  const input = $('#platformSearch-' + key);
+  const q = input ? input.value.trim() : '';
+  const plat = window.PLATFORMS && window.PLATFORMS[key];
+  if (!plat) return;
+  if (!q) { guideSpeak(`كتبي شنو بغيتي تقلبي عليه في ${plat.name}`, true); if (input) input.focus(); return; }
+  const url = kind && plat[kind] ? plat[kind](q) : plat.search(q);
+  guideSpeak(`كنقلب على ${q} في ${plat.name}، غادي يتحل في ${plat.name}`, true);
+  window.open(url, '_blank', 'noopener');
+}
+document.querySelectorAll('[data-platform-search]').forEach((b) => b.addEventListener('click', () => openPlatformSearch(b.dataset.platformSearch)));
+document.querySelectorAll('[data-google-kind]').forEach((b) => b.addEventListener('click', () => openPlatformSearch('google', b.dataset.googleKind)));
+['google','tiktok','facebook','instagram'].forEach((key) => {
+  const input = $('#platformSearch-' + key);
+  if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') openPlatformSearch(key); });
+});
+document.querySelectorAll('[data-platform-videos]').forEach((b) => b.addEventListener('click', () => {
+  const plat = window.PLATFORMS[b.dataset.platformVideos];
+  guideSpeak(`${plat.name}: الفيديوهات`, true);
+  showTab('videos', true);
+}));
+document.querySelectorAll('[data-platform-tile]').forEach((b) => b.addEventListener('click', () => {
+  const key = b.dataset.platformTile;
+  const plat = window.PLATFORMS[key];
+  if (key === 'instagram') { guideSpeak('إنستغرام: الفيديوهات', true); showTab('videos', true); return; }
+  showTab('platforms', true);
+  guideSpeak(key === 'google' ? 'جوجل: خانة البحث' : plat.name, true);
+  const cardEl = $('#platform-' + key);
+  if (cardEl) cardEl.scrollIntoView({ behavior:'smooth', block:'start' });
+  const input = $('#platformSearch-' + key);
+  if (input) setTimeout(() => input.focus(), 350);
+}));
 
 // ---------- الفيديوهات 🎬 (ريلز) ----------
 let videosCache = [], videoObserver = null;
