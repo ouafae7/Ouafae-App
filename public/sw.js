@@ -1,4 +1,4 @@
-const CACHE = 'wafaa-v36';
+const CACHE = 'wafaa-v37';
 self.addEventListener('install', (e) => {
   // ما كنبدلوش بوحدنا: كنستناو زر التحديث 🔄 باش المستخدم يختار وقت التبديل
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/style.css', '/platforms.js', '/app.js', '/voicefx.js', '/features.js', '/icon.svg', '/manifest.webmanifest'])));

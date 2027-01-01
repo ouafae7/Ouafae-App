@@ -15,8 +15,8 @@ async function api(path, { token, privateToken, admin, body } = {}) {
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
 check('profiles', !!wafaa.token && !!friend.token);
 
 // بلا جلسة خاصة: لا قراءة لا كتابة، لا تسريب
@@ -121,7 +121,7 @@ const afterLock = await api('/api/private/messages', { token: wafaa.token, priva
 check('locked session rejected', afterLock.status === 401);
 
 // حد المحاولات: 8 غلطات ثم 429
-const brute = (await api('/api/profile', { body: { name: 'محاول', password: 'test1234' } })).data;
+const brute = (await api('/api/profile', { body: { name: 'محاول' } })).data;
 let last;
 for (let i = 0; i < 9; i++)
   last = await api('/api/private/unlock', { token: brute.token, body: { code: 'BAD' + i } });

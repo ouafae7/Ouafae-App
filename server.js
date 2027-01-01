@@ -147,8 +147,10 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
   CREATE TABLE IF NOT EXISTS pinned_messages(
     user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id))`);
-  // كلمة السر v34: الاسم بوحدو ما يكفيش للدخول لحساب واحد آخر
+  // الدخول بالاسم فقط (v37): العمود القديم كيبقى للتوافق، وكنمسحو أي كلمة سر قديمة
   addCol('users','password_hash','TEXT'); addCol('users','name_norm','TEXT');
+  db.exec('UPDATE users SET password_hash=NULL WHERE password_hash IS NOT NULL');
+  addCol('notifications','from_id','TEXT');
   db.exec(`CREATE TABLE IF NOT EXISTS user_sessions(
     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
     created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
@@ -166,26 +168,10 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
 const id = () => crypto.randomUUID();
 const now = () => Date.now();
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
-const hashPassword = (pw) => {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return 'scrypt$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex');
-};
-const verifyPassword = (pw, stored) => {
-  const parts = String(stored || '').split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const calc = crypto.scryptSync(String(pw), parts[1], 64);
-  const want = Buffer.from(parts[2], 'hex');
-  return calc.length === want.length && crypto.timingSafeEqual(calc, want);
-};
 const issueSession = (userId) => {
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO user_sessions VALUES (?,?,?,?)').run(hash(token), userId, now(), now());
   return token;
-};
-const loginAttempts = new Map(); // ip|name -> [fail timestamps]
-const loginRateLimited = (key) => {
-  const arr = (loginAttempts.get(key) || []).filter((x) => now() - x < 15 * 60e3);
-  loginAttempts.set(key, arr); return arr.length >= 8;
 };
 const recordLoginFail = (key) => {
   const arr = (loginAttempts.get(key) || []).filter((x) => now() - x < 15 * 60e3);
@@ -518,11 +504,11 @@ function canSeeStatus(me, st) {
 const friendIds = (uid) => db.prepare(`SELECT requester_id,addressee_id FROM friendships
   WHERE status='accepted' AND (requester_id=? OR addressee_id=?)`).all(uid, uid)
   .map((r) => r.requester_id === uid ? r.addressee_id : r.requester_id);
-function notify(userId, type, text, refId) {
+function notify(userId, type, text, refId, fromId) {
   if (!userId) return;
   const n = { id: id(), user_id: userId, type, text, ref_id: refId || null, created_at: now() };
-  db.prepare('INSERT INTO notifications(id,user_id,type,text,ref_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)')
-    .run(n.id, n.user_id, n.type, n.text, n.ref_id, n.created_at);
+  db.prepare('INSERT INTO notifications(id,user_id,type,text,ref_id,is_read,created_at,from_id) VALUES (?,?,?,?,?,0,?,?)')
+    .run(n.id, n.user_id, n.type, n.text, n.ref_id, n.created_at, fromId || null);
   sendTo(userId, { type: 'notification', notification: { id: n.id, type, text, refId: n.ref_id, createdAt: n.created_at } });
 }
 // ---------- بادجات حمراء 🔴: عدد الجديد في كل صفحة ----------
@@ -726,7 +712,7 @@ async function handleMsgAction(req, res, kind, mid, action, me) {
     insertMsg(fwd);
     sendTo(toId, { type: m.type === 'voice' ? 'voice' : 'message',
       message: msgOut(fwd, toId), from: pub(me) });
-    notify(toId, 'message', `رسالة محوّلة من ${me.name} ➡️`, fwd.id);
+    notify(toId, 'message', `رسالة محوّلة من ${me.name} ➡️`, fwd.id, me.id);
     return json(res, 201, { ok: true, message: msgOut(fwd, me.id) });
   }
   if (!msgOwn(kind, m, me)) return json(res, 403, { error: 'غير رسالتك نتي اللي تقدري تبدليها' });
@@ -769,45 +755,20 @@ async function handleApi(req, res, url) {
     if (route === 'health') return json(res, 200, { ok: true, time: now() });
 
     if (route === 'profile' && req.method === 'POST') {
-      // تسجيل الدخول بالاسم + كلمة السر: الاسم بوحدو ما يدخّلكش لحساب واحد آخر
-      const { name, password } = await readBody(req);
+      // الدخول بالاسم فقط بلا كلمة سر — v37. كل دخول جديد (جهاز آخر) كيصايب
+      // حساب منفصل حتى إلا كان نفس الاسم: محادثات/أصدقاء الحساب الأول ما كيبانوش.
+      // الحساب كيبقى مربوط بتوكن الجهاز ديالو.
+      const { name } = await readBody(req);
       const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-      const pw = String(password || '').normalize('NFC').trim();
       if (!clean) return json(res, 400, { error: 'خاصك تكتب الاسم' });
-      if ([...pw].length < 4 || [...pw].length > 100)
-        return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
-      const key = (req.socket.remoteAddress || '') + '|' + normName(clean);
-      if (loginRateLimited(key))
-        return json(res, 429, { error: 'محاولات كثيرة، تسنى ربع ساعة وعاود' });
-      const rows = db.prepare('SELECT * FROM users WHERE name_norm=? ORDER BY created_at ASC')
-        .all(normName(clean));
-      if (!rows.length) {
-        let code; do { code = makeCode(); } while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code));
-        const user = { id: id(), name: clean, code, settings: '{}', created_at: now() };
-        const token = issueSession(user.id);
-        db.prepare(`INSERT INTO users (id,name,code,token_hash,settings,created_at,password_hash,name_norm)
-          VALUES (?,?,?,?,?,?,?,?)`)
-          .run(user.id, user.name, user.code, hash(token), user.settings, user.created_at,
-            hashPassword(pw), normName(clean));
-        return json(res, 201, { user: pub(user), token, created: true, hasPassword: true });
-      }
-      const withPw = rows.filter((u) => u.password_hash);
-      if (withPw.length) {
-        const user = withPw.find((u) => verifyPassword(pw, u.password_hash));
-        if (!user) {
-          recordLoginFail(key);
-          return json(res, 401, { error: 'كلمة السر غلاطة 🔑 إلا كنتي ديجا درتي كلمة سر قبل، خاصك تكتبي نفسها بالضبط. اضغطي زر العين 👁️ وشوفي شنو كتبتي وتأكدي من الحروف' });
-        }
-        loginAttempts.delete(key);
-        return json(res, 200, { user: pub(user), token: issueSession(user.id),
-          created: false, hasPassword: true });
-      }
-      // حساب قديم بلا كلمة سر: أول دخول كيدير ليه كلمة السر اللي كتبها
-      const user = rows[0];
-      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), user.id);
-      loginAttempts.delete(key);
-      return json(res, 200, { user: pub(user), token: issueSession(user.id),
-        created: false, hasPassword: true, passwordSet: true });
+      let code; do { code = makeCode(); } while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code));
+      const user = { id: id(), name: clean, code, settings: '{}', created_at: now() };
+      const token = issueSession(user.id);
+      db.prepare(`INSERT INTO users (id,name,code,token_hash,settings,created_at,name_norm)
+        VALUES (?,?,?,?,?,?,?)`)
+        .run(user.id, user.name, user.code, hash(token), user.settings, user.created_at,
+          normName(clean));
+      return json(res, 201, { user: pub(user), token, created: true });
     }
 
     // ---------- جهة الإدارة/الترحيل (توكن إداري): محادثة خاصة + مساعدون ----------
@@ -1250,25 +1211,7 @@ async function handleApi(req, res, url) {
     const mySettings = () => { try { return JSON.parse(me.settings || '{}'); } catch { return {}; } };
 
     if (route === 'me' && req.method === 'GET')
-      return json(res, 200, { user: pub(me), settings: mySettings(), hasPassword: !!me.password_hash });
-
-    if (route === 'me/password' && req.method === 'POST') {
-      const { password, currentPassword } = await readBody(req);
-      const pw = String(password || '').normalize('NFC').trim();
-      if ([...pw].length < 4 || [...pw].length > 100)
-        return json(res, 400, { error: 'كلمة السر خاصها تكون 4 حروف ولا كثر 🔑' });
-      if (me.password_hash && !verifyPassword(String(currentPassword || '').normalize('NFC').trim(), me.password_hash))
-        return json(res, 401, { error: 'كلمة السر الحالية غلاطة 🔑 خاصك تكتبي كلمة السر اللي عندك دابا بالضبط، شوفيها بزر العين 👁️' });
-      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), me.id);
-      me.password_hash = 'set';
-      // نسدو الجلسات الأخرى والتوكن القديم، وتبقى غير هاد الجلسة
-      const cur = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      db.prepare('DELETE FROM user_sessions WHERE user_id=? AND token_hash!=?')
-        .run(me.id, hash(cur));
-      db.prepare('UPDATE users SET token_hash=? WHERE id=?')
-        .run(hash(crypto.randomBytes(32).toString('hex')), me.id);
-      return json(res, 200, { ok: true, hasPassword: true });
-    }
+      return json(res, 200, { user: pub(me), settings: mySettings() });
 
     if (route === 'me/qr' && req.method === 'GET') {
       const dataUrl = await QRCode.toDataURL(me.code, { width: 420, margin: 2,
@@ -1281,8 +1224,6 @@ async function handleApi(req, res, url) {
       if (body.name !== undefined) {
         const clean = String(body.name).trim().replace(/\s+/g, ' ').slice(0, 40);
         if (!clean) return json(res, 400, { error: 'الاسم ما يمكنش يكون خاوي' });
-        if (db.prepare('SELECT 1 FROM users WHERE name_norm=? AND id!=?').get(normName(clean), me.id))
-          return json(res, 409, { error: 'هاد الاسم مستعمل، اختار اسم آخر' });
         db.prepare('UPDATE users SET name=?, name_norm=? WHERE id=?').run(clean, normName(clean), me.id);
         me.name = clean; me.name_norm = normName(clean);
       }
@@ -1308,7 +1249,7 @@ async function handleApi(req, res, url) {
       }
       const blocked = db.prepare('SELECT blocked_id FROM blocks WHERE blocker_id=?').all(me.id)
         .map((r) => pub(getUser(r.blocked_id))).filter(Boolean);
-      return json(res, 200, { user: pub(me), settings: mySettings(), hasPassword: !!me.password_hash, friends, incoming, outgoing, blocked, badges: badgeCounts(me) });
+      return json(res, 200, { user: pub(me), settings: mySettings(), friends, incoming, outgoing, blocked, badges: badgeCounts(me) });
     }
 
     if (route === 'badges' && req.method === 'GET')
@@ -1388,7 +1329,7 @@ async function handleApi(req, res, url) {
       db.prepare('INSERT OR REPLACE INTO friendships VALUES (?,?,?,?,?)')
         .run(fid, me.id, target.id, 'pending', now());
       sendTo(target.id, { type: 'friend-request', from: pub(me), friendshipId: fid });
-      notify(target.id, 'friend-request', `${me.name} صيفطات ليك طلب صداقة 🤝`, fid);
+      notify(target.id, 'friend-request', `${me.name} صيفطات ليك طلب صداقة 🤝`, fid, me.id);
       return json(res, 201, { ok: true, to: pub(target) });
     }
 
@@ -1455,7 +1396,7 @@ async function handleApi(req, res, url) {
         audio_file: null, mime: null, duration: null, created_at: now(), reply_to: replyTo || null };
       insertMsg(m);
       sendTo(toId, { type: 'message', message: msgOut(m, toId), from: pub(me) });
-      notify(toId, 'message', `رسالة جديدة من ${me.name} 💬`, m.id);
+      notify(toId, 'message', `رسالة جديدة من ${me.name} 💬`, m.id, me.id);
       return json(res, 201, { message: msgOut(m, me.id) });
     }
 
@@ -1726,7 +1667,7 @@ async function handleApi(req, res, url) {
       if (existing && !likeBody.reaction) db.prepare('DELETE FROM video_likes WHERE video_id=? AND user_id=?').run(v.id, me.id);
       else {
         db.prepare('INSERT INTO video_likes(video_id,user_id,reaction) VALUES (?,?,?) ON CONFLICT(video_id,user_id) DO UPDATE SET reaction=excluded.reaction').run(v.id, me.id, reaction);
-        if (v.user_id !== me.id) notify(v.user_id, 'video-like', `${me.name} تفاعلات ${reaction} مع الفيديو ديالك 🎬`, v.id);
+        if (v.user_id !== me.id) notify(v.user_id, 'video-like', `${me.name} تفاعلات ${reaction} مع الفيديو ديالك 🎬`, v.id, me.id);
       }
       return json(res, 200, { video: videoOut(v, me.id) });
     }
@@ -1749,7 +1690,7 @@ async function handleApi(req, res, url) {
       db.prepare('INSERT INTO video_comments VALUES (?,?,?,?,?)')
         .run(c.id, c.video_id, c.user_id, c.text, c.created_at);
       if (v.user_id !== me.id) { sendTo(v.user_id, { type: 'video-comment', videoId: v.id, from: pub(me) });
-        notify(v.user_id, 'video-comment', `${me.name} علقات على الفيديو ديالك 💬`, v.id); }
+        notify(v.user_id, 'video-comment', `${me.name} علقات على الفيديو ديالك 💬`, v.id, me.id); }
       return json(res, 201, { comment: { id: c.id, user: pub(me), text: c.text, createdAt: c.created_at } });
     }
     const videoDel = route.match(/^videos\/([\w-]+)$/);
@@ -1813,7 +1754,7 @@ async function handleApi(req, res, url) {
       else {
         db.prepare('INSERT INTO post_reactions VALUES (?,?,?) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=excluded.reaction')
           .run(post.id, me.id, reaction);
-        if (post.user_id !== me.id) notify(post.user_id, 'post-like', `${me.name} تفاعلات ${reaction} مع المنشور ديالك 📝`, post.id);
+        if (post.user_id !== me.id) notify(post.user_id, 'post-like', `${me.name} تفاعلات ${reaction} مع المنشور ديالك 📝`, post.id, me.id);
       }
       return json(res, 200, { post: postOut(post, me.id) });
     }
@@ -1832,7 +1773,7 @@ async function handleApi(req, res, url) {
       if (!clean) return json(res, 400, { error: 'التعليق خاوي' });
       const c = { id: id(), post_id: post.id, user_id: me.id, text: clean, created_at: now() };
       db.prepare('INSERT INTO post_comments VALUES (?,?,?,?,?)').run(c.id, c.post_id, c.user_id, c.text, c.created_at);
-      if (post.user_id !== me.id) notify(post.user_id, 'post-comment', `${me.name} علقات على المنشور ديالك 💬`, post.id);
+      if (post.user_id !== me.id) notify(post.user_id, 'post-comment', `${me.name} علقات على المنشور ديالك 💬`, post.id, me.id);
       return json(res, 201, { comment: { id: c.id, user: pub(me), text: c.text, createdAt: c.created_at } });
     }
     const postSave = route.match(/^posts\/([\w-]+)\/save$/);
@@ -1867,7 +1808,7 @@ async function handleApi(req, res, url) {
       if (db.prepare('SELECT 1 FROM poll_votes WHERE post_id=? AND user_id=?').get(post.id, me.id))
         return json(res, 409, { error: 'صوتي مرة وحدة صافي 📊', post: postOut(post, me.id) });
       db.prepare('INSERT INTO poll_votes VALUES (?,?,?,?)').run(post.id, me.id, idx, now());
-      if (post.user_id !== me.id) notify(post.user_id, 'poll-vote', `${me.name} صوتات في الاستطلاع ديالك 📊`, post.id);
+      if (post.user_id !== me.id) notify(post.user_id, 'poll-vote', `${me.name} صوتات في الاستطلاع ديالك 📊`, post.id, me.id);
       return json(res, 200, { post: postOut(post, me.id) });
     }
     const postDel = route.match(/^posts\/([\w-]+)$/);
@@ -1883,7 +1824,7 @@ async function handleApi(req, res, url) {
     if (route === 'notifications' && req.method === 'GET') {
       const rows = db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(me.id);
       const unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0').get(me.id).n;
-      return json(res, 200, { unread, notifications: rows.map((n) => ({ id: n.id, type: n.type, text: n.text, refId: n.ref_id, read: !!n.is_read, createdAt: n.created_at })) });
+      return json(res, 200, { unread, notifications: rows.map((n) => ({ id: n.id, type: n.type, text: n.text, refId: n.ref_id, read: !!n.is_read, createdAt: n.created_at, from: n.from_id ? pub(getUser(n.from_id)) : null })) });
     }
     if (route === 'notifications/read' && req.method === 'POST') {
       await readBody(req).catch(() => ({}));
@@ -1977,7 +1918,7 @@ async function handleApi(req, res, url) {
       db.prepare('INSERT INTO events VALUES (?,?,?,?,?)').run(e.id, e.owner_id, e.title, e.at, e.created_at);
       const ins = db.prepare('INSERT INTO event_invites VALUES (?,?,?)');
       for (const uid of inviteIds) { ins.run(e.id, uid, '');
-        notify(uid, 'event', `${me.name} عيطات ليك لمناسبة: ${title} 🎉`, e.id); }
+        notify(uid, 'event', `${me.name} عيطات ليك لمناسبة: ${title} 🎉`, e.id, me.id); }
       return json(res, 201, { event: { id: e.id, title, at } });
     }
     const eventRsvp = route.match(/^events\/([\w-]+)\/rsvp$/);

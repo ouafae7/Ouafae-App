@@ -7,7 +7,6 @@ const DEFAULT_SETTINGS = { fontSize:'small', bold:true, theme:'pink', ringtone:'
   myBubble:'default', friendBubble:'default' };
 let token = localStorage.getItem('wafaa_token') || '';
 let me = null, settings = { ...DEFAULT_SETTINGS };
-let hasPassword = true, passwordPrompted = false;
 let state = { friends:[], incoming:[], outgoing:[], blocked:[] };
 let selectedFriend = null, chatFriend = null, ws = null, wsRetry = 0;
 let markedUnread = new Set();
@@ -145,13 +144,6 @@ function saveSettings() {
 async function refreshState() {
   state = await api('/api/state');
   me = state.user;
-  hasPassword = state.hasPassword !== false;
-  renderPasswordSettings();
-  if (!hasPassword && !passwordPrompted) {
-    passwordPrompted = true;
-    setTimeout(() => { toast('ديري كلمة سر 🔑 في الإعدادات باش تحمي حسابك');
-      guideSpeak('ديري كلمة سر في الإعدادات باش حتى واحد ما يدخل لحسابك'); }, 1200);
-  }
   settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
   if (!localStorage.getItem('wafaa_font_small_v4')) {
     localStorage.setItem('wafaa_font_small_v4', '1');
@@ -168,16 +160,32 @@ async function refreshState() {
     }
   }
 }
-function avatarHtml(u, online) {
-  const dot = online ? '<span class="online-dot" aria-label="متصل" title="متصل"></span>' : '';
-  if (u && u.avatar && u.avatar.startsWith('data:image')) return `<div class="avatar"><img src="${u.avatar}" alt="">${dot}</div>`;
-  if (u && u.avatar && u.avatar.startsWith('emoji:')) return `<div class="avatar">${esc(u.avatar.slice(6))}${dot}</div>`;
-  return `<div class="avatar">${esc((u && u.name || '؟').slice(0,1))}${dot}</div>`;
+// صورة بارزة دائماً باش تفرّقي بين نفس الأسماء: صورة، ولا حرف بلون مميز لكل حساب
+const AVATAR_COLORS = [['#c2185b','#880e4f'],['#128c4a','#075e54'],['#1877f2','#0d47a1'],
+  ['#7b1fa2','#4a148c'],['#e65100','#bf360c'],['#00838f','#004d40'],['#ad1457','#6a1b4d'],
+  ['#283593','#1a237e'],['#558b2f','#33691e'],['#6d4c41','#3e2723'],['#d81b60','#ad1457'],
+  ['#3949ab','#283593']];
+function avatarColor(u) {
+  const key = String((u && (u.id || u.code || u.name)) || '؟');
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [a, b] = AVATAR_COLORS[h % AVATAR_COLORS.length];
+  return `background:linear-gradient(135deg,${a},${b})`;
 }
+function avatarHtml(u, online, cls = '') {
+  const dot = online ? '<span class="online-dot" aria-label="متصل" title="متصل"></span>' : '';
+  const title = u && u.name ? ` title="${esc(u.name)}"` : '';
+  if (u && u.avatar && u.avatar.startsWith('data:image'))
+    return `<div class="avatar ${cls}"${title}><img src="${u.avatar}" alt="">${dot}</div>`;
+  if (u && u.avatar && u.avatar.startsWith('emoji:'))
+    return `<div class="avatar ${cls}" style="${avatarColor(u)}"${title}>${esc(u.avatar.slice(6))}${dot}</div>`;
+  return `<div class="avatar ${cls}" style="${avatarColor(u)}"${title}>${esc((u && u.name || '؟').slice(0,1))}${dot}</div>`;
+}
+window.avatarHtml = avatarHtml; window.avatarColor = avatarColor;
 function renderMyAvatar() {
   const el = $('#myAvatarPreview'); if (!el || !me) return;
-  if (me.avatar && me.avatar.startsWith('data:image')) el.innerHTML = `<img src="${me.avatar}" alt="">`;
-  else el.textContent = me.avatar && me.avatar.startsWith('emoji:') ? me.avatar.slice(6) : me.name.slice(0,1);
+  if (me.avatar && me.avatar.startsWith('data:image')) { el.innerHTML = `<img src="${me.avatar}" alt="">`; el.style.background = ''; }
+  else { el.textContent = me.avatar && me.avatar.startsWith('emoji:') ? me.avatar.slice(6) : me.name.slice(0,1);
+    el.style.cssText = avatarColor(me); }
 }
 function friendRow(f, withActions = true) {
   const u = f.user;
@@ -213,10 +221,10 @@ function renderAll() {
   renderGroupPick();
   $('#outgoingBox').innerHTML = state.outgoing.length
     ? '<h3>طلبات صيفطتيها</h3>' + state.outgoing.map((f) =>
-      `<div class="friend-row"><div class="friend-info">${esc(f.user.name)}</div><span class="offline">كنتسنى الجواب…</span></div>`).join('')
+      `<div class="friend-row">${avatarHtml(f.user)}<div class="friend-info">${esc(f.user.name)}</div><span class="offline">كنتسنى الجواب…</span></div>`).join('')
     : '';
   $('#blockedList').innerHTML = state.blocked.length
-    ? state.blocked.map((u) => `<div class="friend-row"><div class="friend-info">${esc(u.name)}</div>
+    ? state.blocked.map((u) => `<div class="friend-row">${avatarHtml(u)}<div class="friend-info">${esc(u.name)}</div>
       <button class="btn icon-only" data-unblock="${u.id}" aria-label="فك الحظر" title="فك الحظر" data-speak="فك الحظر">🔓</button></div>`).join('')
     : '<p class="note">ما كاين حتى واحد محظور.</p>';
   if (selectedFriend && !state.friends.some((f) => f.user.id === selectedFriend.id)) selectTalkFriend(null);
@@ -404,6 +412,7 @@ async function openChat(user) {
   $('#chatBox').classList.remove('hidden');
   enterChatFull('chat');
   $('#chatTitle').textContent = user.name;
+  const ca = $('#chatAvatar'); if (ca) ca.innerHTML = avatarHtml(user, f0 && f0.online);
   updateChatPresence();
   const { messages } = await api('/api/messages/' + user.id);
   $('#messages').innerHTML = messages.map(msgHtml).join('') || '<p class="note">بداو المحادثة 👋</p>';
@@ -864,25 +873,6 @@ $('#saveNameBtn').addEventListener('click', async () => {
     const r = await api('/api/me', { method:'POST', body: JSON.stringify({ name: $('#setName').value }) });
     me = r.user; toast('تحفظ الاسم ✅');
   } catch (e) { toast(e.message); }
-});
-function renderPasswordSettings() {
-  const note = $('#passwordNote'), cur = $('#currentPasswordField');
-  if (!note) return;
-  note.textContent = hasPassword
-    ? 'حسابك محمي بكلمة سر 🔑 حتى واحد ما يدخل غير بالاسم ديالك.'
-    : '⚠️ ما عندكش كلمة سر دابا: ديري وحدة باش حتى واحد ما يدخل لحسابك غير بالاسم.';
-  if (cur) cur.classList.toggle('hidden', !hasPassword);
-}
-$('#savePasswordBtn').addEventListener('click', async () => {
-  const password = cleanPw($('#newPasswordInput').value);
-  if ([...password].length < 4) return toast('كلمة السر خاصها تكون 4 حروف ولا كثر 🔑');
-  try {
-    await api('/api/me/password', { method:'POST', body: JSON.stringify({
-      password, currentPassword: cleanPw($('#currentPasswordInput').value) }) });
-    hasPassword = true; renderPasswordSettings();
-    $('#newPasswordInput').value = ''; $('#currentPasswordInput').value = '';
-    toast('تحفظات كلمة السر 🔑✅'); guideSpeak('تحفظات كلمة السر، حسابك محمي');
-  } catch (e) { toast(e.message); guideSpeak(e.message, true); }
 });
 const bind = (id, key, parse = (el) => el.checked) =>
   $(id).addEventListener('change', (e) => { settings[key] = parse(e.target); saveSettings(); });
@@ -1433,7 +1423,7 @@ function renderGroupPick() {
   const box = $('#groupMembersPick'); if (!box) return;
   box.innerHTML = state.friends.length
     ? '<div class="group-member-pick">' + state.friends.map((f) =>
-      `<label><input type="checkbox" value="${f.user.id}"> ${esc(f.user.name)}</label>`).join('') + '</div>'
+      `<label class="pick-row"><input type="checkbox" value="${f.user.id}"> ${avatarHtml(f.user, f.online, 'avatar-sm')} ${esc(f.user.name)}</label>`).join('') + '</div>'
     : '<p class="note">خاصك أصدقاء أولاً باش تصايب مجموعة.</p>';
 }
 async function loadGroups() {
@@ -1443,7 +1433,8 @@ async function loadGroups() {
     $('#groupsList').innerHTML = groups.length ? groups.map((g) => `
       <div class="friend-row${(g.unreadMarked || markedUnread.has(convKey('group', g.id))) ? ' unread-marked' : ''}" data-conv-kind="group" data-conv-target="${g.id}" data-conv-name="${esc(g.name)}"><div class="avatar">👥</div>
         <div class="friend-info"><div>${esc(g.name)}${(g.unreadMarked || markedUnread.has(convKey('group', g.id))) ? ' <span class="unread-dot">🔴</span>' : ''}</div>
-        <div class="offline">${g.members.length} أعضاء: ${g.members.map((u) => esc(u.name)).join('، ')}</div></div>
+        <div class="offline">${g.members.length} أعضاء: ${g.members.map((u) => esc(u.name)).join('، ')}</div>
+        <div class="member-avatars">${g.members.slice(0, 8).map((u) => avatarHtml(u, u.online, 'avatar-sm')).join('')}</div></div>
         <button class="btn primary icon-only" data-group="${g.id}" aria-label="دخلي" title="دخلي" data-speak="دخلي">💬</button></div>`).join('')
       : '<p class="note">ما عندك حتى مجموعة دابا.</p>';
     document.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => {
@@ -1479,7 +1470,7 @@ function groupMsgHtml(m) {
     senderStyle = ` style="--sender-bg:${bg};--sender-ink:${ink}"`;
     senderInk = ink;
   }
-  const who = mine ? '' : `<div class="voice-label sender-name" style="color:${senderInk}">${esc(m.from ? m.from.name : '')}</div>`;
+  const who = mine ? '' : `<div class="voice-label sender-name" style="color:${senderInk}">${m.from ? avatarHtml(m.from, false, 'avatar-xs') : ''} ${esc(m.from ? m.from.name : '')}</div>`;
   const delBtn = mine ? `<button class="del-btn" title="حذف للجميع" data-delkind="group" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-gmid="${m.id}" ${msgData(m)}>🚫 تحذفات الرسالة<span class="time">${m.pinned ? '📌 ' : ''}${time}${m.editedAt ? ' · معدّلة' : ''}${ticks}</span></div>`;
@@ -1896,7 +1887,7 @@ async function toggleVideoComments(vid) {
   try {
     const { comments } = await api(window.guestMode ? `/api/guest/videos/${vid}/comments` : `/api/videos/${vid}/comments`);
     box.innerHTML = comments.map((c) => `
-      <div class="fav-row"><div class="fav-body">
+      <div class="fav-row">${avatarHtml(c.user, false, 'avatar-sm')}<div class="fav-body">
         <b>${esc(c.user.name)}</b>
         <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn" title="اسمع التعليق" data-speak="اسمع التعليق">🔊</button></span>
       </div></div>`).join('') || '<p class="note">ما كاين حتى تعليق، كوني الأولى 💬</p>';
@@ -2381,19 +2372,17 @@ if (fontSizeEl) fontSizeEl.addEventListener('change', () =>
   guideSpeak('حجم الخط: ' + fontSizeEl.options[fontSizeEl.selectedIndex].text, true));
 
 // ---------- زر التحديث 🔄 والجديد ✨ ----------
-const APP_VERSION = 'wafaa-v36';
+const APP_VERSION = 'wafaa-v37';
 const CHANGELOG = [
-  { version:'wafaa-v36', title:'الجديد ✨', items:[
-    'تصلّح زر العين 👁️: اضغطي عليه باش تشوفي كلمة السر، واضغطي مرة أخرى باش تخفيها 🙈',
-    'تسجيل الدخول ولا أوضح 🔑: إلا كانت كلمة السر غلاطة كيبان ليك علاش، والاسم كيتعرف حتى إلا تبدلات الهمزة ولا الحركات',
-  ]},
-  { version:'wafaa-v35', title:'قبل', items:[
-    'تصلّحات كلمة السر 🔑: كيبان ليك شحال من حرف كتبتي، وزر 👁️ باش تشوفيها، وكلمة السر بالعربية ولا طويلة كتخدم',
+  { version:'wafaa-v37', title:'الجديد ✨', items:[
+    'حيّدنا كلمة السر 🔑: الدخول ولى بالاسم فقط كيف ما كان في الأول، كل واحد يدخل باسمو ويستعمل التطبيق كيف ما بغا',
+    'إلا دخل شي واحد بنفس الاسم من جهاز آخر، كيتصايب ليه حساب جديد خاوي وما كيشوفش محادثاتك ولا أصدقاءك 🔒',
+    'المحادثة الخاصة بقات بالكود الخاص 🔒، والواجهة الجديدة بقات كيف ما هي ✨',
+    'صورة كل واحد ولات باينة وكبيرة في الأصدقاء والمحادثات والمجموعات والمنشورات 📷، واللي ما عندوش صورة عندو حرف بلون مميز باش تفرّقي بين نفس الأسماء',
   ]},
   { version:'wafaa-v34', title:'قبل', items:[
     'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
     'المحادثة ملء الشاشة بفقاعات واضحة، وفيسبوك وتيك توك بشكل الريلز، وكل صفحة بلونها',
-    'كلمة السر 🔑: الدخول بالاسم وكلمة السر، حتى واحد ما يقدر يدخل لحساب واحد آخر غير بالاسم',
   ]},
   { version:'wafaa-v33', title:'قبل', items:[
     'واجهة جديدة زوينة ✨: لائحة محادثات نظيفة بلا صناديق، حالات دائرية، نقطة خضراء للمتصل، وخط ذهبي',
@@ -2544,43 +2533,13 @@ try {
 } catch {}
 
 
-// كلمة السر: عدّاد حروف + إظهار، وتنظيف المسافات اللي كتزيدها لوحة المفاتيح
-const cleanPw = (v) => String(v || '').normalize('NFC').trim();
-function wirePassword(inputId, countId, toggleId) {
-  const inp = document.getElementById(inputId), cnt = document.getElementById(countId), tog = document.getElementById(toggleId);
-  if (!inp) return;
-  const upd = () => { const n = [...cleanPw(inp.value)].length;
-    if (cnt) cnt.textContent = n ? ('كتبتي ' + n + ' حروف ' + (n >= 4 ? '✅' : '— خاصك 4 ولا كثر')) : ''; };
-  inp.addEventListener('input', upd); inp.addEventListener('keyup', upd); upd();
-  if (tog) tog.addEventListener('click', (e) => {
-    e.preventDefault(); e.stopPropagation();
-    const show = inp.type === 'password';
-    inp.type = show ? 'text' : 'password';
-    tog.textContent = show ? '🙈' : '👁️';
-    tog.setAttribute('aria-pressed', show ? 'true' : 'false');
-    tog.setAttribute('aria-label', show ? 'خفي كلمة السر' : 'شوفي كلمة السر');
-    tog.title = show ? 'خفي كلمة السر' : 'شوفي كلمة السر';
-    tog.dataset.speak = show ? 'خفي كلمة السر' : 'شوفي كلمة السر';
-    inp.focus();
-    try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch {}
-  });
-}
-wirePassword('passwordInput','passwordCount','togglePasswordBtn');
-wirePassword('newPasswordInput','newPasswordCount','toggleNewPasswordBtn');
-wirePassword('currentPasswordInput',null,'toggleCurrentPasswordBtn');
-
 // ---------- boot ----------
 $('#createProfileBtn').addEventListener('click', async () => {
   const name = $('#nameInput').value.trim();
-  const password = cleanPw($('#passwordInput').value);
   const errEl = $('#loginError'); if (errEl) errEl.textContent = '';
   if (!name) return toast('كتب الاسم ديالك');
-  if ([...password].length < 4) { toast('كتب كلمة السر، 4 حروف ولا كثر 🔑');
-    if (errEl) errEl.textContent = '⚠️ كتبي كلمة السر: 4 حروف ولا كثر. العدّاد تحت الخانة كيوريك شحال كتبتي.';
-    guideSpeak('كتب كلمة السر، ربعة حروف ولا كثر'); return; }
   try {
-    const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name, password }) });
-    if (r.passwordSet) toast('تصايبات كلمة السر لحسابك 🔑✅');
+    const r = await api('/api/profile', { method:'POST', body: JSON.stringify({ name }) });
     token = r.token; localStorage.setItem('wafaa_token', token);
     await enterApp();
   } catch (e) { toast(e.message);
@@ -2609,7 +2568,7 @@ async function enterApp() {
     catch { token = ''; localStorage.removeItem('wafaa_token'); }
   }
   $('#onboarding').classList.remove('hidden');
-  welcomePending = 'مرحبا بيك. كتب الاسم ديالك وكلمة السر واضغط على تسجيل الدخول، ولا تصفح كضيف';
+  welcomePending = 'مرحبا بيك. كتب الاسم ديالك واضغط على تسجيل الدخول، ولا تصفح كضيف';
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
     guideSpeak(welcomePending); welcomePending = '';
   }

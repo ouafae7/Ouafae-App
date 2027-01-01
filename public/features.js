@@ -71,7 +71,7 @@ async function loadNotifications() {
     const badge = $('#notifBadge');
     badge.textContent = unread; badge.classList.toggle('hidden', !unread);
     $('#notificationsList').innerHTML = notifications.length ? notifications.map((n) => `
-      <div class="fav-row ${n.read ? '' : 'unread'}"><div class="fav-body">
+      <div class="fav-row ${n.read ? '' : 'unread'}">${n.from ? avatarHtml(n.from, false, 'avatar-sm') : ''}<div class="fav-body">
         <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(n.text)}</span><button class="speak-btn" title="اسمع الإشعار" data-speak="اسمع الإشعار">🔊</button></span>
         <div class="offline">${when(n.createdAt)}</div></div></div>`).join('')
       : '<p class="note">ما كاين حتى إشعار.</p>';
@@ -100,7 +100,8 @@ async function openProfile(userId) {
       <div class="profile-head">${avatarHtml(p.user)}
         <div><h2>${esc(p.user.name)}</h2>
         <p class="note">${p.user.online ? '🟢 متصل الآن' : (p.user.lastSeen ? 'آخر ظهور ' + when(p.user.lastSeen) : 'غير متصل')}
-        · الأصدقاء: ${p.friendsCount} · المنشورات: ${p.posts.length} · الفيديوهات: ${p.videos.length}</p></div></div>
+        · الأصدقاء: ${p.friendsCount} · المنشورات: ${p.posts.length} · الفيديوهات: ${p.videos.length}</p>
+        ${userId === me.id ? '<button class="btn primary" id="changePicBtn" data-speak="بدلي صورتك">📷 بدلي صورتك</button>' : ''}</div></div>
       ${p.highlights.length ? `<h3>أبرز الحالات ⭐</h3>` + p.highlights.map((h) => `
         <div class="fav-row"><div class="fav-body">
         ${h.text ? `<span class="bubble" style="max-width:100%"><span class="msg-text">${esc(h.text)}</span><button class="speak-btn">🔊</button></span>` : ''}
@@ -117,12 +118,17 @@ async function openProfile(userId) {
   } catch (e) { $('#profileBox').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
 }
 $('#myProfileBtn').addEventListener('click', () => me && openProfile(me.id));
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'changePicBtn') { showPage(7, true);
+    setTimeout(() => { const el = $('#avatarPhotoInput');
+      if (el) el.closest('.avatar-picker').scrollIntoView({ behavior:'smooth' }); }, 150); }
+});
 
 async function loadEvents() {
   try {
     const { events } = await api('/api/events');
     $('#eventsList').innerHTML = events.length ? events.map((e) => `
-      <div class="fav-row"><div class="fav-body">
+      <div class="fav-row">${avatarHtml(e.owner, false, 'avatar-sm')}<div class="fav-body">
         <span class="bubble" style="max-width:100%"><span class="msg-text">🎉 ${esc(e.title)} — ${when(e.at)}، من عند ${esc(e.owner.name)}</span><button class="speak-btn">🔊</button></span>
         <div class="offline">${e.invites.map((i) => `${esc(i.user.name)}: ${i.rsvp === 'yes' ? 'غادي يجي ✅' : i.rsvp === 'no' ? 'ما غاديش يجي ❌' : 'مازال ما جاوب'}`).join('، ')}</div>
       </div>
@@ -131,7 +137,7 @@ async function loadEvents() {
       : '<p class="note">ما كاينة حتى مناسبة.</p>';
     $('#eventInvitePick').innerHTML = state.friends.length
       ? '<p class="note">عيّطي لصحابك:</p>' + state.friends.map((f) => `
-        <label class="switch-row">${esc(f.user.name)}<input type="checkbox" class="event-invite" value="${f.user.id}"></label>`).join('')
+        <label class="switch-row pick-row">${avatarHtml(f.user, f.online, 'avatar-sm')} ${esc(f.user.name)}<input type="checkbox" class="event-invite" value="${f.user.id}"></label>`).join('')
       : '<p class="note">زيدي أصدقاء باش تعيطي ليهم.</p>';
   } catch {}
 }
@@ -185,7 +191,7 @@ async function loadCloseFriends() {
     const { closeFriends } = await api('/api/close-friends');
     closeFriendIds = new Set(closeFriends);
     $('#closeFriendsList').innerHTML = state.friends.length ? state.friends.map((f) => `
-      <label class="switch-row">${esc(f.user.name)} ${closeFriendIds.has(f.user.id) ? '💚' : ''}
+      <label class="switch-row pick-row">${avatarHtml(f.user, f.online, 'avatar-sm')} ${esc(f.user.name)} ${closeFriendIds.has(f.user.id) ? '💚' : ''}
         <input type="checkbox" class="close-friend-toggle" value="${f.user.id}" ${closeFriendIds.has(f.user.id) ? 'checked' : ''}></label>`).join('')
       : '<p class="note">ما عندك أصدقاء دابا.</p>';
     document.querySelectorAll('.close-friend-toggle').forEach((c) =>
@@ -232,7 +238,7 @@ document.addEventListener('click', async (e) => {
       const box = $('#pcomments-' + b.dataset.postcomments);
       if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
       const { comments } = await api(window.guestMode ? `/api/guest/posts/${b.dataset.postcomments}/comments` : `/api/posts/${b.dataset.postcomments}/comments`);
-      box.innerHTML = comments.map((c) => `<div class="fav-row"><div class="fav-body"><b>${esc(c.user.name)}</b>
+      box.innerHTML = comments.map((c) => `<div class="fav-row">${avatarHtml(c.user, false, 'avatar-sm')}<div class="fav-body"><b>${esc(c.user.name)}</b>
         <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn">🔊</button></span></div></div>`).join('')
         || '<p class="note">ما كاين حتى تعليق 💬</p>';
       box.insertAdjacentHTML('beforeend', `<div class="reel-comment-add">

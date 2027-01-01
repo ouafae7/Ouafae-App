@@ -10,8 +10,8 @@ async function api(path, { token, body, method } = {}) {
   });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
-const friend = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
+const friend = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
 await api('/api/friends/request', { token: wafaa.token, body: { code: friend.user.code } });
 const st = await api('/api/state', { token: friend.token });
 await api(`/api/friends/${st.data.incoming[0].friendshipId}/accept`, { token: friend.token, body: {} });

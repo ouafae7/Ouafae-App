@@ -660,4 +660,10 @@ body.page-theme-tiktok .bottomnav,body.night .bottomnav{background:rgba(18,18,18
 body.page-theme-tiktok .nav-btn.active{background:#2e2e2e;color:#fff}
 .toast{border:2px solid var(--gold-light)}
 
-.pw-row{display:flex;gap:6px;align-items:center}.pw-row input{flex:1}.pw-eye{min-width:52px;min-height:52px;font-size:1.4rem;flex:none}
+
+.avatar-sm{width:40px;height:40px;font-size:1.1rem;flex:none}
+.avatar-xs{width:26px;height:26px;font-size:.85rem;display:inline-flex;vertical-align:middle;box-shadow:none}
+.member-avatars{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.pick-row{display:flex;align-items:center;gap:9px}
+#chatAvatar .avatar{width:50px;height:50px}
+.sender-name{display:flex;align-items:center;gap:6px}

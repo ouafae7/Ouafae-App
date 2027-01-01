@@ -11,8 +11,8 @@ async function api(path, { token, body, method } = {}) {
   });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
-const a = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
-const b = (await api('/api/profile', { body: { name: 'صديقة', password: 'test1234' } })).data;
+const a = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
+const b = (await api('/api/profile', { body: { name: 'صديقة' } })).data;
 // صداقة
 await api('/api/friends/request', { token: b.token, body: { code: a.user.code } });
 const st = (await api('/api/state', { token: a.token })).data;
@@ -37,7 +37,7 @@ check('new filter sunset', vid.status === 201 && vid.data.video.filter === 'suns
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-check('sw v33', sw.includes('wafaa-v34'));
+check('sw v33', sw.includes('wafaa-v37'));
 check('voice command button', html.includes('voiceCmdBtn') && app.includes('SpeechRecognition') && app.includes('ar-MA'));
 check('prayer+adhkar', html.includes('prayerCity') && app.includes('api.aladhan.com') && app.includes('ADHKAR'));
 check('radio verified links', html.includes('https://snrtlive.ma') && html.includes('https://www.hitradio.ma'));

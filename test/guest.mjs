@@ -11,8 +11,8 @@ async function api(path, { token, body, method } = {}) {
   });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
-const wafaa = (await api('/api/profile', { body: { name: 'وفاء', password: 'test1234' } })).data;
-const stranger = (await api('/api/profile', { body: { name: 'غريبة', password: 'test1234' } })).data;
+const wafaa = (await api('/api/profile', { body: { name: 'وفاء' } })).data;
+const stranger = (await api('/api/profile', { body: { name: 'غريبة' } })).data;
 
 const pubPost = await api('/api/posts', { token: wafaa.token,
   body: { text: 'منشور عام', page: 'facebook', visibility: 'public' } });
