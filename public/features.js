@@ -17,15 +17,15 @@ function postHtml(post) {
     <div class="friend-row" style="border:none;padding:0">${avatarHtml(post.user)}
       <div class="friend-info"><div>${esc(post.user.name)}${post.sharedFrom ? ` <span class="offline">(بارطاجات من ${esc(post.sharedFrom)})</span>` : ''}</div>
       <div class="offline">${when(post.createdAt)}</div></div>
-      <button class="btn small icon-only" data-profile="${post.user.id}" aria-label="الملف" title="الملف">👤</button></div>
-    ${post.text ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(post.text)}</span><button class="speak-btn" title="اسمع المنشور">🔊</button></p>` : ''}
+      <button class="btn small icon-only" data-profile="${post.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button></div>
+    ${post.text ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(post.text)}</span><button class="speak-btn" title="اسمع المنشور" data-speak="اسمع المنشور">🔊</button></p>` : ''}
     ${post.photoUrl ? `<img class="post-photo" src="${post.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة المنشور">` : ''}
     <div class="reel-actions">
       <button data-postreact="${post.id}">${post.myReaction || '❤️'} ${reacts}</button>
       <button data-postcomments="${post.id}">💬 ${post.comments}</button>
       <button data-postsave="${post.id}">🔖</button>
-      <button data-postshare="${post.id}" aria-label="بارطاجي" title="بارطاجي">↗️</button>
-      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}" aria-label="حذف" title="حذف">🗑️</button>` : ''}
+      <button data-postshare="${post.id}" aria-label="بارطاجي" title="بارطاجي" data-speak="بارطاجي">↗️</button>
+      ${me && post.user.id === me.id ? `<button data-postdel="${post.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button>` : ''}
     </div>
     <div class="reel-comments hidden" id="pcomments-${post.id}"></div>
   </article>`;
@@ -59,7 +59,7 @@ async function loadNotifications() {
     badge.textContent = unread; badge.classList.toggle('hidden', !unread);
     $('#notificationsList').innerHTML = notifications.length ? notifications.map((n) => `
       <div class="fav-row ${n.read ? '' : 'unread'}"><div class="fav-body">
-        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(n.text)}</span><button class="speak-btn" title="اسمع الإشعار">🔊</button></span>
+        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(n.text)}</span><button class="speak-btn" title="اسمع الإشعار" data-speak="اسمع الإشعار">🔊</button></span>
         <div class="offline">${when(n.createdAt)}</div></div></div>`).join('')
       : '<p class="note">ما كاين حتى إشعار.</p>';
     return unread;
@@ -113,8 +113,8 @@ async function loadEvents() {
         <span class="bubble" style="max-width:100%"><span class="msg-text">🎉 ${esc(e.title)} — ${when(e.at)}، من عند ${esc(e.owner.name)}</span><button class="speak-btn">🔊</button></span>
         <div class="offline">${e.invites.map((i) => `${esc(i.user.name)}: ${i.rsvp === 'yes' ? 'غادي يجي ✅' : i.rsvp === 'no' ? 'ما غاديش يجي ❌' : 'مازال ما جاوب'}`).join('، ')}</div>
       </div>
-      ${e.owner.id !== me.id ? `<button class="btn small primary" data-rsvp="${e.id}:yes">غادي نجي ✅</button>
-      <button class="btn small danger" data-rsvp="${e.id}:no">ما نقدرش ❌</button>` : ''}</div>`).join('')
+      ${e.owner.id !== me.id ? `<button class="btn small primary icon-only" data-rsvp="${e.id}:yes" aria-label="غادي نجي" title="غادي نجي" data-speak="غادي نجي">✅</button>
+      <button class="btn small danger icon-only" data-rsvp="${e.id}:no" aria-label="ما نقدرش" title="ما نقدرش" data-speak="ما نقدرش">❌</button>` : ''}</div>`).join('')
       : '<p class="note">ما كاينة حتى مناسبة.</p>';
     $('#eventInvitePick').innerHTML = state.friends.length
       ? '<p class="note">عيّطي لصحابك:</p>' + state.friends.map((f) => `
@@ -224,7 +224,7 @@ document.addEventListener('click', async (e) => {
         || '<p class="note">ما كاين حتى تعليق 💬</p>';
       box.insertAdjacentHTML('beforeend', `<div class="reel-comment-add">
         <input type="text" maxlength="500" placeholder="كتب تعليق..." id="pcomment-input-${b.dataset.postcomments}">
-        <button class="btn primary small" data-postcomment-send="${b.dataset.postcomments}">صيفط</button></div>`);
+        <button class="btn primary small icon-only" data-postcomment-send="${b.dataset.postcomments}" aria-label="صيفط" title="صيفط" data-speak="صيفط">➤</button></div>`);
       box.classList.remove('hidden'); guideSpeak('التعليقات', true);
     } else if (b.dataset.postcommentSend) {
       const input = $('#pcomment-input-' + b.dataset.postcommentSend);
@@ -237,7 +237,7 @@ document.addEventListener('click', async (e) => {
       toast(rsvp === 'yes' ? 'غادي تجي ✅' : 'جاوبتي ما تقدرش ❌'); loadEvents();
     } else if (b.dataset.vsave) {
       const { video } = await api(`/api/videos/${b.dataset.vsave}/save`, { method:'POST', body:'{}' });
-      b.textContent = video.saved ? '🔖 محفوظ' : '🔖 حفظ';
+      b.textContent = '🔖'; b.classList.toggle('saved', !!video.saved);
       toast(video.saved ? 'تحفظ الفيديو 🔖' : 'تحيد من المحفوظة');
       guideSpeak(video.saved ? 'تحفظ الفيديو في المفضلة' : 'تحيد الفيديو من المحفوظة', true);
       loadSavedVideos();
@@ -247,7 +247,7 @@ document.addEventListener('click', async (e) => {
       speakText(reaction); toast(`تفاعلتي ${reaction}`);
     } else if (b.dataset.vfollow) {
       const r = await api('/api/follow/' + b.dataset.vfollow, { method:'POST', body:'{}' });
-      b.textContent = r.following ? '✅ كتتبعيه' : '➕ تبعي';
+      b.textContent = r.following ? '✅' : '➕';
       guideSpeak(r.following ? 'وليتي كتتبعيه' : 'حيدتي التتبع', true);
     } else if (b.dataset.vprofile) openProfile(b.dataset.vprofile);
     else if (b.dataset.hashtag) {
@@ -297,7 +297,7 @@ $('#chatDisappear').addEventListener('change', async (e) => {
 });
 $('#viewOnceBtn').addEventListener('click', () => {
   window.viewOncePhoto = !window.viewOncePhoto;
-  $('#viewOnceBtn').textContent = window.viewOncePhoto ? '👁️ مرة وحدة: نعم' : '👁️ مرة وحدة: لا';
+  $('#viewOnceBtn').textContent = window.viewOncePhoto ? '👁️✅' : '👁️'; $('#viewOnceBtn').dataset.speak = window.viewOncePhoto ? 'صورة تتشاف مرة وحدة: نعم' : 'صورة تتشاف مرة وحدة: لا';
   guideSpeak(window.viewOncePhoto ? 'الصورة الجاية غادي تتشاف مرة وحدة' : 'الصورة غادي تبقى عادية', true);
 });
 

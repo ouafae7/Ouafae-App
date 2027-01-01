@@ -36,7 +36,7 @@ check('section video areas', ['youtube','tiktok','facebook','instagram'].every((
 check('icon video buttons, no verbose text', !html.includes('شوفي فيديوهات') && ['facebook','youtube','instagram','tiktok'].every((k)=>html.includes(`#icon-${k}`)) && html.includes('#icon-videos') && html.includes('aria-label="فيديوهات فيسبوك'));
 check('google page search box', app.includes('خانة جوجل: البحث') && html.includes('id="platformSearch-google"'));
 check('voice guide platforms', app.includes('المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام'));
-check('sw v20 + platforms cached', sw.includes("wafaa-v20") && sw.includes('/platforms.js'));
+check('sw v22 + platforms cached', sw.includes("wafaa-v22") && sw.includes('/platforms.js'));
 check('no games added', !html.includes('ألعاب 🎮'));
 check('pages order whatsapp>facebook>tiktok>instagram>google', (() => { const order=['واتساب','فيسبوك','تيك توك','إنستغرام','يوتيوب','جوجل','المساعدون','الإعدادات']; const idx=order.map((n)=>app.indexOf(`name:'${n}'`)); return idx.every((v,i)=>v>=0&&(i===0||v>idx[i-1])); })());
 check('page tabs + dots + swipe', html.includes('id="pageTabs"') && html.includes('id="pageDots"') && app.includes('touchstart') && app.includes('showPage'));
@@ -56,6 +56,11 @@ check('favorites icon only', html.includes('data-speak="المفضلة">⭐</h2>
 check('long-press speaks icon name', app.includes('data-speak') && app.includes('longPressTimer'));
 check('pages horizontal vs videos vertical', app.includes('Math.abs(dx) < Math.abs(dy) * 2')
   && readFileSync(new URL('../public/style.css', import.meta.url),'utf8').includes('touch-action:pan-y'));
+const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+check('each page own color', ['whatsapp','facebook','tiktok','instagram','youtube','google','assistants','settings'].every((k)=>css.includes(`body.page-theme-${k}{`) && app.includes(`theme:'${k}'`)));
+check('facebook blue, tiktok black, youtube red, whatsapp green', css.includes('body.page-theme-facebook{--bg:#e7f0fe') && css.includes('--primary:#1877f2') && css.includes('body.page-theme-tiktok{--bg:#000000') && css.includes('body.page-theme-youtube{') && css.includes('--primary:#e62117') && css.includes('body.page-theme-whatsapp{') && css.includes('--primary:#128c4a'));
+check('instagram gradient + google multicolor', css.includes('linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)') && css.includes('#4285f4') && css.includes('#ea4335'));
+check('page theme applied on flip', app.includes('applyPageTheme') && app.includes('page-theme-'));
 console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
 process.exit(failures ? 1 : 0);
 

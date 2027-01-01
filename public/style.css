@@ -206,7 +206,7 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .video-source-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .video-source-tabs button{font:inherit;font-weight:900;border:2px solid var(--primary-light);
   background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer}
-.video-source-tabs button.active{background:#c62828;border-color:#c62828;color:#fff}
+.video-source-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
 .external-video-card{display:flex;align-items:center;gap:12px;border:2px solid var(--primary-light);
   border-radius:16px;padding:14px;margin-bottom:10px;background:var(--card)}
 .external-video-card .ext-icon{font-size:2.2rem}
@@ -238,7 +238,7 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .platform-tiles{grid-template-columns:repeat(5,1fr)}
 .platform-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
 .platform-tabs button{flex:none;font:inherit;font-weight:900;border:2px solid var(--primary-light);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 16px;cursor:pointer}
-.platform-tabs button.active{background:#c62828;border-color:#c62828;color:#fff}
+.platform-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
 .platform-screen{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:14px;border:2px solid rgba(198,40,40,.35)}
 .platform-head{border-radius:14px;margin:-14px -14px 12px}
 .platform-video-area{display:grid;gap:12px;margin-top:10px}
@@ -246,10 +246,10 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .page-pager{padding:10px 12px}
 .page-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
 .page-tabs button{flex:none;font:inherit;font-weight:900;border:2px solid var(--primary-light);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 16px;cursor:pointer}
-.page-tabs button.active{background:#c62828;border-color:#c62828;color:#fff}
+.page-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
 .page-dots{display:flex;gap:6px;justify-content:center;margin:4px 0}
 .page-dots span{width:9px;height:9px;border-radius:50%;background:var(--primary-light)}
-.page-dots span.active{background:#c62828;transform:scale(1.35)}
+.page-dots span.active{background:var(--primary);transform:scale(1.35)}
 /* ريلز: شاشة كاملة عمودية، تقليب لفوق، أزرار على الجنب */
 .video-feed,.platform-video-area,#fbReels{height:calc(100dvh - 210px);min-height:420px;overflow-y:auto;scroll-snap-type:y mandatory;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;gap:0;border-radius:var(--radius);background:#000}
 .reel{position:relative;flex:none;height:100%;scroll-snap-align:start;scroll-snap-stop:always;border-radius:0}
@@ -293,3 +293,37 @@ body.guest .reel-actions,body.guest [data-profile]{display:none!important}
 .bottomnav .nav-btn.icon-only{font-size:1.5rem;padding:8px 4px}
 .icon-only-title{font-size:1.6rem;cursor:pointer;margin:.2rem 0 .6rem}
 h2.icon-only-title .app-icon,h3.icon-only-title .app-icon{width:34px;height:34px}
+
+/* v21 icons everywhere */
+.talk-btn{font-size:2.6rem;padding:18px}
+.small-talk{font-size:2rem}
+.wa-round-btn{font-size:1.6rem}
+.vocal-btn{font-size:1.6rem;padding:10px 18px}
+button.saved{outline:3px solid #c62828}
+
+/* كل صفحة باللون ديال التطبيق ديالها */
+body.page-theme-whatsapp{--bg:#e7f6ec;--card:#ffffff;--ink:#0b2e24;--muted:#4e7a68;--primary:#128c4a;--primary-dark:#075e54;--primary-light:#c8f2dc}
+body.page-theme-facebook{--bg:#e7f0fe;--card:#ffffff;--ink:#0a2540;--muted:#4a6a94;--primary:#1877f2;--primary-dark:#0f5fd0;--primary-light:#cfe4ff}
+body.page-theme-tiktok{--bg:#000000;--card:#161616;--ink:#ffffff;--muted:#b8b8b8;--primary:#fe2c55;--primary-dark:#000000;--primary-light:#2e2e2e}
+body.page-theme-tiktok .topbar{background:#000;border:2px solid #2e2e2e}
+body.page-theme-tiktok .page-tabs button.active{background:#fe2c55;border-color:#25f4ee;color:#fff}
+body.page-theme-instagram{--bg:#fdf0f5;--card:#ffffff;--ink:#3d1030;--muted:#96607f;--primary:#d62976;--primary-dark:#962fbf;--primary-light:#ffd9e8}
+body.page-theme-instagram .topbar{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)}
+body.page-theme-youtube{--bg:#fff0f0;--card:#ffffff;--ink:#2b0a0a;--muted:#966060;--primary:#e62117;--primary-dark:#b71c1c;--primary-light:#ffd6d6}
+body.page-theme-google{--bg:#f8f9fa;--card:#ffffff;--ink:#202124;--muted:#5f6368;--primary:#1a73e8;--primary-dark:#174ea6;--primary-light:#d3e3fd}
+body.page-theme-google .topbar{background:#ffffff;color:#202124;border:2px solid #d3e3fd;
+  box-shadow:inset 0 -5px 0 #4285f4,inset 0 -10px 0 #ea4335}
+body.page-theme-assistants{--bg:#fff0f6;--card:#ffffff;--ink:#4a1030;--muted:#8a5a72;--primary:#c2185b;--primary-dark:#8e0e4a;--primary-light:#ffd6e8}
+body.page-theme-settings{--bg:#f5f2f2;--card:#ffffff;--ink:#33272a;--muted:#7d6a6e;--primary:#c62828;--primary-dark:#8e1414;--primary-light:#f3d9d9}
+/* الوضع الليلي: الخلفية غامقة ولون الصفحة كيبقى */
+body.night.page-theme-whatsapp,body.night.page-theme-facebook,body.night.page-theme-instagram,
+body.night.page-theme-youtube,body.night.page-theme-google,body.night.page-theme-assistants,
+body.night.page-theme-settings{--bg:#141114;--card:#211b20;--ink:#f5ecef;--muted:#bfa9b2}
+body.night.page-theme-whatsapp{--primary:#25d366;--primary-dark:#128c4a;--primary-light:#173d2a}
+body.night.page-theme-facebook{--primary:#2d88ff;--primary-dark:#1877f2;--primary-light:#17304f}
+body.night.page-theme-instagram{--primary:#e1306c;--primary-dark:#962fbf;--primary-light:#3d1a30}
+body.night.page-theme-youtube{--primary:#ff3b30;--primary-dark:#b71c1c;--primary-light:#3d1717}
+body.night.page-theme-google{--primary:#8ab4f8;--primary-dark:#1a73e8;--primary-light:#1e2c42}
+body.night.page-theme-google .topbar{background:#211b20;color:#f5ecef;border-color:#1e2c42}
+body.night.page-theme-assistants{--primary:#e91e63;--primary-dark:#ad1457;--primary-light:#3d1a2c}
+body.night.page-theme-settings{--primary:#e53935;--primary-dark:#8e1414;--primary-light:#3d1d1d}

@@ -85,10 +85,10 @@ function friendRow(f, withActions = true) {
     ${avatarHtml(u)}
     <div class="friend-info"><div>${esc(u.name)}</div>
     <div class="${f.online ? 'online' : 'offline'}">${f.online ? '🟢 متصل الآن' : (u.lastSeen ? 'آخر ظهور ' + new Date(u.lastSeen).toLocaleString('ar-MA') : 'غير متصل')}</div></div>
-    ${withActions ? `<button class="btn ring-btn" data-ring="${u.id}">📞 صوني</button>
-    <button class="btn" data-chat="${u.id}">💬 محادثة</button>
-    <button class="btn" data-talk="${u.id}">🎙️ صوت</button>
-    <button class="btn" data-profile="${u.id}">👤 الملف</button>` : ''}
+    ${withActions ? `<button class="btn ring-btn icon-only" data-ring="${u.id}" aria-label="صوني" title="صوني" data-speak="صوني">📞</button>
+    <button class="btn icon-only" data-chat="${u.id}" aria-label="محادثة" title="محادثة" data-speak="محادثة">💬</button>
+    <button class="btn icon-only vocal-btn" data-talk="${u.id}" aria-label="مقطع صوتي" title="مقطع صوتي" data-speak="مقطع صوتي">🎙️</button>
+    <button class="btn icon-only" data-profile="${u.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button>` : ''}
   </div>`;
 }
 function renderAll() {
@@ -99,8 +99,8 @@ function renderAll() {
   $('#requestsList').innerHTML = state.incoming.map((f) => `<div class="friend-row">
     ${avatarHtml(f.user)}
     <div class="friend-info">${esc(f.user.name)}<div class="offline">بغا يولي صديقك</div></div>
-    <button class="btn primary" data-accept="${f.friendshipId}">قبل</button>
-    <button class="btn danger" data-decline="${f.friendshipId}">رفض</button></div>`).join('');
+    <button class="btn primary icon-only" data-accept="${f.friendshipId}" aria-label="قبل" title="قبل" data-speak="قبل">✅</button>
+    <button class="btn danger icon-only" data-decline="${f.friendshipId}" aria-label="رفض" title="رفض" data-speak="رفض">❌</button></div>`).join('');
   $('#friendsList').innerHTML = state.friends.map((f) => friendRow(f)).join('');
   $('#noFriends').classList.toggle('hidden', state.friends.length > 0);
   const pinned = settings.pinned || [];
@@ -116,7 +116,7 @@ function renderAll() {
     : '';
   $('#blockedList').innerHTML = state.blocked.length
     ? state.blocked.map((u) => `<div class="friend-row"><div class="friend-info">${esc(u.name)}</div>
-      <button class="btn" data-unblock="${u.id}">فك الحظر</button></div>`).join('')
+      <button class="btn icon-only" data-unblock="${u.id}" aria-label="فك الحظر" title="فك الحظر" data-speak="فك الحظر">🔓</button></div>`).join('')
     : '<p class="note">ما كاين حتى واحد محظور.</p>';
   if (selectedFriend && !state.friends.some((f) => f.user.id === selectedFriend.id)) selectTalkFriend(null);
   if (chatFriend && !state.friends.some((f) => f.user.id === chatFriend.id)) {
@@ -148,20 +148,28 @@ function showTab(name, silent = false) {
 
 // ---------- الصفحات: واتساب/فيسبوك/تيك توك/إنستغرام/جوجل/المساعدون/الإعدادات ----------
 const PAGES = [
-  { name:'واتساب', tab:'chat' },
-  { name:'فيسبوك', tab:'home' },
-  { name:'تيك توك', tab:'videos' },
-  { name:'إنستغرام', tab:'platforms', platform:'instagram' },
-  { name:'يوتيوب', tab:'platforms', platform:'youtube' },
-  { name:'جوجل', tab:'platforms', platform:'google' },
-  { name:'المساعدون', tab:'assistants' },
-  { name:'الإعدادات', tab:'settings' },
+  { name:'واتساب', tab:'chat', theme:'whatsapp' },
+  { name:'فيسبوك', tab:'home', theme:'facebook' },
+  { name:'تيك توك', tab:'videos', theme:'tiktok' },
+  { name:'إنستغرام', tab:'platforms', platform:'instagram', theme:'instagram' },
+  { name:'يوتيوب', tab:'platforms', platform:'youtube', theme:'youtube' },
+  { name:'جوجل', tab:'platforms', platform:'google', theme:'google' },
+  { name:'المساعدون', tab:'assistants', theme:'assistants' },
+  { name:'الإعدادات', tab:'settings', theme:'settings' },
 ];
+// كل صفحة باللون ديال التطبيق ديالها
+function applyPageTheme() {
+  const key = (PAGES[currentPage] && PAGES[currentPage].theme) || 'facebook';
+  document.body.className = document.body.className.replace(/\bpage-theme-\w+\b/g, '').trim();
+  document.body.classList.add('page-theme-' + key);
+  document.body.dataset.pageTheme = key;
+}
 let currentPage = 1;
 function renderPageDots() {
   const dots = $('#pageDots');
   if (dots) dots.innerHTML = PAGES.map((_, i) => `<span class="${i === currentPage ? 'active' : ''}"></span>`).join('');
   document.querySelectorAll('[data-page]').forEach((b) => b.classList.toggle('active', Number(b.dataset.page) === currentPage));
+  applyPageTheme();
 }
 function syncPager(tab) {
   let idx = PAGES.findIndex((pg) => pg.tab === tab && (!pg.platform || pg.platform === currentPlatform));
@@ -216,12 +224,12 @@ async function openChat(user) {
   scrollMessages();
 }
 const starBtn = (kind, text, audioUrl, fromName, key) =>
-  `<button class="star-btn" title="حفظ في المفضلة" data-favkind="${kind}" data-favtext="${esc(text || '')}" data-favaudio="${esc(audioUrl || '')}" data-favfrom="${esc(fromName || '')}" data-favkey="${esc(key)}">⭐</button>`;
+  `<button class="star-btn" title="حفظ في المفضلة" data-favkind="${kind}" data-favtext="${esc(text || '')}" data-favaudio="${esc(audioUrl || '')}" data-favfrom="${esc(fromName || '')}" data-favkey="${esc(key)}" data-speak="حفظ في المفضلة">⭐</button>`;
 function msgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const fromName = m.fromId === me.id ? 'أنا' : (chatFriend ? chatFriend.name : '');
-  const delBtn = m.fromId === me.id ? `<button class="del-btn" title="حذف للجميع" data-delkind="chat" data-delid="${m.id}">🗑️</button>` : '';
-  const extraBtns = `<button class="msg-act" title="تفاعل" data-msgreact="${m.id}">❤️</button><button class="msg-act" title="رد" data-msgquote="${m.id}" data-quotetext="${esc(m.text || '')}">↩️</button><button class="msg-act" title="حوّل" data-msgforward="${m.id}" data-forwardtext="${esc(m.text || '')}" data-forwardtype="${m.type}">↗️</button>`;
+  const delBtn = m.fromId === me.id ? `<button class="del-btn" title="حذف للجميع" data-delkind="chat" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
+  const extraBtns = `<button class="msg-act" title="تفاعل" data-msgreact="${m.id}" data-speak="تفاعل">❤️</button><button class="msg-act" title="رد" data-msgquote="${m.id}" data-quotetext="${esc(m.text || '')}" data-speak="رد">↩️</button><button class="msg-act" title="حوّل" data-msgforward="${m.id}" data-forwardtext="${esc(m.text || '')}" data-forwardtype="${m.type}" data-speak="حوّل">↗️</button>`;
   const reacts = m.reactions && m.reactions.length ? `<span class="msg-reactions">${m.reactions.map((r) => esc(r.reaction)).join('')}</span>` : '';
   const quote = m.replyTo ? '<div class="quote">↩️ رد على رسالة</div>' : '';
   if (m.type === 'deleted')
@@ -232,7 +240,7 @@ function msgHtml(m) {
     return `<div class="bubble sticker-bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}"><span class="msg-text">${esc(m.text)}</span>${starBtn('sticker', m.text, '', fromName, 'msg:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
   const inner = m.type === 'voice'
     ? `<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, fromName, 'msg:' + m.id)}${delBtn}`
-    : `<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${delBtn}`;
+    : `<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'msg:' + m.id)}${delBtn}`;
   return `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}" data-mid="${m.id}">${quote}${inner}<span class="time">${time}</span></div>`;
 }
 function appendMessage(m) {
@@ -297,7 +305,7 @@ function setupTalkButton(btn, getTarget, onSend) {
         } catch (err) { toast(err.message); }
       };
       startedAt = Date.now(); recorder.start();
-      btn.classList.add('recording'); btn.textContent = btn.classList.contains('wa-round-btn') ? '🔴' : '🔴 كتسجل… حيد صبعك باش تصيفط';
+      btn.classList.add('recording'); btn.textContent = btn.classList.contains('wa-round-btn') ? '🔴' : '🔴🎙️';
       vibrate(60);
     } catch { toast('خاصك تعطي إذن الميكروفون 🎙️'); }
   };
@@ -347,7 +355,7 @@ $('#voicePreviewBtn').addEventListener('click', async () => {
     previewRec.ondataavailable = (ev) => chunks.push(ev.data);
     previewRec.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
-      btn.textContent = '🎙️ جرّبي الصوت';
+      btn.textContent = '🎙️';
       let blob = new Blob(chunks, { type: previewRec.mimeType || 'audio/webm' });
       if (settings.voiceEffect && settings.voiceEffect !== 'natural') {
         try { blob = await transformVoiceBlob(blob, settings.voiceEffect); }
@@ -356,7 +364,7 @@ $('#voicePreviewBtn').addEventListener('click', async () => {
       new Audio(URL.createObjectURL(blob)).play().catch(() => toast('ما قدرتش نشغل الصوت'));
     };
     previewRec.start();
-    btn.textContent = '🔴 كتسجل… هضري، وضغطي مرة أخرى باش تسمعي';
+    btn.textContent = '🔴🎙️';
     toast('هضري دابا 🎙️');
     setTimeout(() => { if (previewRec && previewRec.state === 'recording') previewRec.stop(); }, 5000);
   } catch { toast('خاصك تعطي إذن الميكروفون 🎙️'); }
@@ -699,7 +707,7 @@ function privateMsgHtml(m) {
   if (m.type === 'ring')
     return `<div class="bubble ring-bubble" data-pmid="${m.id}">🔔 رنيتي على Muse<span class="time">${time}</span></div>`;
   const fromName = m.sender === 'wafaa' ? 'أنا' : 'Muse';
-  const delBtn = m.sender === 'wafaa' ? `<button class="del-btn" title="حذف للجميع" data-delkind="private" data-delid="${m.id}">🗑️</button>` : '';
+  const delBtn = m.sender === 'wafaa' ? `<button class="del-btn" title="حذف للجميع" data-delkind="private" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-pmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
   if (m.type === 'photo')
@@ -712,7 +720,7 @@ function privateMsgHtml(m) {
     const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
     return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'private:' + m.id)}${cap}<span class="time">${time}</span></div>`;
   }
-  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.sender === 'wafaa' ? 'mine' : ''}" data-pmid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'private:' + m.id)}<span class="time">${time}</span></div>`;
 }
 async function refreshPrivateMessages() {
   if (!privateToken) return;
@@ -825,7 +833,7 @@ function renderAssistants() {
     <div class="avatar">${a.icon}</div>
     <div class="friend-info"><div>${esc(a.name)}</div>
     <div class="offline">${esc(a.desc)}</div></div>
-    <button class="btn primary" data-assistant="${a.id}">💬 هضري معاها</button></div>`).join('');
+    <button class="btn primary icon-only" data-assistant="${a.id}" aria-label="هضري معاها" title="هضري معاها" data-speak="هضري معاها">💬</button></div>`).join('');
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-assistant]');
@@ -849,7 +857,7 @@ function assistantMsgHtml(m) {
   if (m.type === 'ring')
     return `<div class="bubble ring-bubble" data-amid="${m.id}">🔔 رنيتي على ${esc(currentAssistant.name)}<span class="time">${time}</span></div>`;
   const fromName = m.sender === 'user' ? 'أنا' : currentAssistant.name;
-  const delBtn = m.sender === 'user' ? `<button class="del-btn" title="حذف للجميع" data-delkind="assistant" data-delid="${m.id}">🗑️</button>` : '';
+  const delBtn = m.sender === 'user' ? `<button class="del-btn" title="حذف للجميع" data-delkind="assistant" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-amid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
   if (m.type === 'photo')
@@ -862,7 +870,7 @@ function assistantMsgHtml(m) {
     const cap = m.text ? `<div>${esc(m.text)}</div>` : '';
     return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="voice-label">${label}</span><audio controls preload="none" src="${src}"></audio>${starBtn('voice', m.text, m.audioUrl, fromName, 'asst:' + m.id)}${cap}<span class="time">${time}</span></div>`;
   }
-  return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'asst:' + m.id)}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${m.sender === 'user' ? 'mine' : ''}" data-amid="${m.id}"><span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" aria-label="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', fromName, 'asst:' + m.id)}<span class="time">${time}</span></div>`;
 }
 async function refreshAssistantMessages() {
   if (!currentAssistant) return;
@@ -975,7 +983,7 @@ async function sendSticker(context, sticker) {
 }
 document.querySelectorAll('.sticker-panel').forEach((panel) => {
   const context = panel.id.replace('stickerPanel-', '');
-  panel.innerHTML = STICKERS.map((st) => `<button title="ملصق">${st}</button>`).join('');
+  panel.innerHTML = STICKERS.map((st) => `<button title="ملصق" data-speak="ملصق">${st}</button>`).join('');
   panel.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     panel.classList.add('hidden'); sendSticker(context, b.textContent);
   }));
@@ -1004,7 +1012,7 @@ async function loadFavorites() {
           : `<span class="msg-text">${esc(f.text)}</span>`;
       return `<div class="fav-row" data-favid="${f.id}"><div class="fav-body">${body}
         <div class="offline">من ${esc(f.fromName || '')}</div></div>
-        <button class="btn small danger" data-favdel="${f.id}">حذف</button></div>`;
+        <button class="btn small danger icon-only" data-favdel="${f.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button></div>`;
     }).join('');
   } catch {}
 }
@@ -1064,9 +1072,9 @@ function viewStatuses(userId) {
       body += `<img src="${st.photoUrl}?token=${encodeURIComponent(token)}" alt="صورة الحالة">`;
     if (st.type === 'voice')
       body += `<audio controls src="${st.audioUrl}?token=${encodeURIComponent(token)}"></audio>`;
-    const del = userId === me.id ? `<button class="btn small" data-statushl="${st.id}">⭐ أبرز الحالات</button><button class="btn small danger" data-statusdel="${st.id}">حذف</button>` : '';
+    const del = userId === me.id ? `<button class="btn small icon-only" data-statushl="${st.id}" aria-label="أبرز الحالات" title="أبرز الحالات" data-speak="أبرز الحالات">⭐</button><button class="btn small danger icon-only" data-statusdel="${st.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button>` : '';
     return `<div class="fav-row"><div class="fav-body">${body}<div class="offline">${when}</div></div>${del}</div>`;
-  }).join('') + '<button class="btn small" id="statusViewerClose">سد</button>';
+  }).join('') + '<button class="btn small icon-only" id="statusViewerClose" aria-label="سد" title="سد" data-speak="سد">✖️</button>';
   $('#statusViewerClose').addEventListener('click', () => viewer.classList.add('hidden'));
   viewer.querySelectorAll('[data-statusdel]').forEach((b) => b.addEventListener('click', async () => {
     try {
@@ -1127,7 +1135,7 @@ $('#statusVoiceBtn').addEventListener('click', async () => {
     statusRec.ondataavailable = (ev) => chunks.push(ev.data);
     statusRec.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
-      btn.textContent = '🎙️ صوت';
+      btn.textContent = '🎙️';
       let blob = new Blob(chunks, { type: statusRec.mimeType || 'audio/webm' });
       if (blob.size < 800) return toast('المقطع قصير بزاف، عاود');
       if (settings.voiceEffect && settings.voiceEffect !== 'natural') {
@@ -1137,7 +1145,7 @@ $('#statusVoiceBtn').addEventListener('click', async () => {
         duration: (Date.now() - startedAt) / 1000 });
     };
     statusRec.start();
-    btn.textContent = '🔴 كتسجل… ضغطي باش تنشري';
+    btn.textContent = '🔴🎙️';
     toast('هضري دابا 🎙️');
     setTimeout(() => { if (statusRec && statusRec.state === 'recording') statusRec.stop(); }, 60000);
   } catch { toast('خاصك تعطي إذن الميكروفون 🎙️'); }
@@ -1147,7 +1155,7 @@ $('#statusVoiceBtn').addEventListener('click', async () => {
 const AVATAR_EMOJIS = ['💗','🌸','🌹','🦋','⭐','🌙','😊','🥰','👑','🎀'];
 function renderAvatarPicker() {
   const row = $('#avatarEmojiRow'); if (!row) return;
-  row.innerHTML = AVATAR_EMOJIS.map((e) => `<button title="صورة شخصية">${e}</button>`).join('');
+  row.innerHTML = AVATAR_EMOJIS.map((e) => `<button title="صورة شخصية" data-speak="صورة شخصية">${e}</button>`).join('');
   row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => saveAvatar('emoji:' + b.textContent)));
   renderMyAvatar();
 }
@@ -1183,7 +1191,7 @@ async function loadGroups() {
       <div class="friend-row"><div class="avatar">👥</div>
         <div class="friend-info"><div>${esc(g.name)}</div>
         <div class="offline">${g.members.length} أعضاء: ${g.members.map((u) => esc(u.name)).join('، ')}</div></div>
-        <button class="btn primary" data-group="${g.id}">💬 دخلي</button></div>`).join('')
+        <button class="btn primary icon-only" data-group="${g.id}" aria-label="دخلي" title="دخلي" data-speak="دخلي">💬</button></div>`).join('')
       : '<p class="note">ما عندك حتى مجموعة دابا.</p>';
     document.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => {
       const g = groupsCache.find((x) => x.id === b.dataset.group);
@@ -1207,7 +1215,7 @@ function groupMsgHtml(m) {
   const time = new Date(m.createdAt).toLocaleTimeString('ar-MA', { hour:'2-digit', minute:'2-digit' });
   const mine = m.fromId === me.id;
   const who = mine ? '' : `<div class="voice-label">${esc(m.from ? m.from.name : '')}</div>`;
-  const delBtn = mine ? `<button class="del-btn" title="حذف للجميع" data-delkind="group" data-delid="${m.id}">🗑️</button>` : '';
+  const delBtn = mine ? `<button class="del-btn" title="حذف للجميع" data-delkind="group" data-delid="${m.id}" data-speak="حذف للجميع">🗑️</button>` : '';
   if (m.type === 'deleted')
     return `<div class="bubble deleted-bubble" data-gmid="${m.id}">🚫 تحذفات الرسالة<span class="time">${time}</span></div>`;
   if (m.type === 'sticker')
@@ -1216,7 +1224,7 @@ function groupMsgHtml(m) {
     return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<img class="msg-photo" src="${m.photoUrl}?token=${encodeURIComponent(token)}"><span class="msg-text">${esc(m.text || '')}</span>${delBtn}<span class="time">${time}</span></div>`;
   if (m.type === 'voice')
     return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<audio controls preload="none" src="${m.audioUrl}?token=${encodeURIComponent(token)}"></audio>${starBtn('voice', '', m.audioUrl, m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
-  return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
+  return `<div class="bubble ${mine ? 'mine' : ''}" data-gmid="${m.id}">${who}<span class="msg-text">${esc(m.text)}</span><button class="speak-btn" title="اسمع الرسالة" data-speak="اسمع الرسالة">🔊</button>${starBtn('text', m.text, '', m.from ? m.from.name : '', 'group:' + m.id)}${delBtn}<span class="time">${time}</span></div>`;
 }
 async function refreshGroupMessages() {
   if (!currentGroup) return;
@@ -1423,14 +1431,14 @@ async function loadPlatformVideos(key, areaId) {
           <div class="friend-row" style="border:none;padding:0">${avatarHtml(v.user)}
             <div class="friend-info"><div>${esc(v.user.name)}</div></div></div>
           ${v.likedBy && v.likedBy.length ? `<p class="note">❤️ عجبات ${v.likedBy.map(esc).join('، ')}</p>` : ''}
-          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان">🔊</button></p>` : ''}
+          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان" data-speak="اسمع العنوان">🔊</button></p>` : ''}
           <p class="note">قلّبي لفوق للفيديو اللي بعدو · اضغطي على الفيديو للصوت 🔊</p>
         </div>
         <div class="reel-actions">
-          <button data-pvlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}" title="إعجاب">❤️<br>${v.likes}</button>
-          <button data-pvcomment="${v.id}" title="تعليقات">💬<br>${v.comments}</button>
-          <button data-pvshare="${v.id}" data-caption="${esc(v.caption || '')}" title="مشاركة">↗️</button>
-          <button data-pvsave="${v.id}" title="حفظ">${v.saved ? '🔖' : '🔖'}</button>
+          <button data-pvlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}" title="إعجاب" data-speak="إعجاب">❤️<br>${v.likes}</button>
+          <button data-pvcomment="${v.id}" title="تعليقات" data-speak="تعليقات">💬<br>${v.comments}</button>
+          <button data-pvshare="${v.id}" data-caption="${esc(v.caption || '')}" title="مشاركة" data-speak="مشاركة">↗️</button>
+          <button data-pvsave="${v.id}" title="حفظ" data-speak="حفظ">${v.saved ? '🔖' : '🔖'}</button>
         </div>
       </article>`).join('')
       : '<p class="note" style="color:#fff;padding:16px">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من صفحة تيك توك 🎬</p>';
@@ -1495,7 +1503,7 @@ function renderExternalVideoResults() {
     const src = VIDEO_SOURCES[k];
     return `<div class="external-video-card"><svg class="app-icon huge" aria-hidden="true"><use href="#icon-${src.icon}"></use></svg>
       <div class="fav-body"><b>${src.name}</b>
-      <div class="bubble" style="max-width:100%"><span class="msg-text">«${esc(videoQuery)}»</span><button class="speak-btn" title="اسمع">🔊</button></div></div>
+      <div class="bubble" style="max-width:100%"><span class="msg-text">«${esc(videoQuery)}»</span><button class="speak-btn" title="اسمع" data-speak="اسمع">🔊</button></div></div>
       <a class="btn primary small icon-action" href="${src.url(videoQuery)}" target="_blank" rel="noopener" aria-label="بحث ${src.name}، كيتحل في ${src.name}" title="كيتحل في ${src.name} ↗"><svg class="app-icon big" aria-hidden="true"><use href="#icon-videos"></use></svg></a></div>`;
   }).join('');
 }
@@ -1529,16 +1537,16 @@ async function loadVideos() {
             <div class="offline">${new Date(v.createdAt).toLocaleString('ar-MA')}</div></div>
           </div>
           ${v.likedBy && v.likedBy.length ? `<p class="note">❤️ عجبات ${v.likedBy.map(esc).join('، ')}</p>` : ''}
-          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان">🔊</button></p>` : ''}
+          ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان" data-speak="اسمع العنوان">🔊</button></p>` : ''}
           <div class="reel-actions">
             <button data-vlike="${v.id}" class="${v.likedByMe ? 'liked' : ''}">❤️ ${v.likes}</button>
             <button data-vcomments="${v.id}">💬 ${v.comments}</button>
-            <button data-vshare="${v.id}">↗️ بارطاجي</button>
-            <button data-vsave="${v.id}">${v.saved ? '🔖 محفوظ' : '🔖 حفظ'}</button>
-            <button data-vreact="${v.id}">😂 تفاعل</button>
-            ${me && v.user.id !== me.id ? `<button data-vfollow="${v.user.id}">${v.following ? '✅ كتتبعيه' : '➕ تبعي'}</button>
-            <button data-vprofile="${v.user.id}">👤 الملف</button>` : ''}
-            ${me && v.user.id === me.id ? `<button data-vdel="${v.id}">🗑️ حذف</button>` : ''}
+            <button data-vshare="${v.id}" aria-label="بارطاجي" title="بارطاجي" data-speak="بارطاجي">↗️</button>
+            <button data-vsave="${v.id}" aria-label="حفظ" title="حفظ" data-speak="حفظ">🔖</button>
+            <button data-vreact="${v.id}" aria-label="تفاعل" title="تفاعل" data-speak="تفاعل">😂</button>
+            ${me && v.user.id !== me.id ? `<button data-vfollow="${v.user.id}" aria-label="تبعي" title="تبعي" data-speak="تبعي">${v.following ? '✅' : '➕'}</button>
+            <button data-vprofile="${v.user.id}" aria-label="الملف" title="الملف" data-speak="الملف">👤</button>` : ''}
+            ${me && v.user.id === me.id ? `<button data-vdel="${v.id}" aria-label="حذف" title="حذف" data-speak="حذف">🗑️</button>` : ''}
           </div>
           <div class="reel-comments hidden" id="vcomments-${v.id}"></div>
         </div>
@@ -1599,12 +1607,12 @@ async function toggleVideoComments(vid) {
     box.innerHTML = comments.map((c) => `
       <div class="fav-row"><div class="fav-body">
         <b>${esc(c.user.name)}</b>
-        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn" title="اسمع التعليق">🔊</button></span>
+        <span class="bubble" style="max-width:100%"><span class="msg-text">${esc(c.text)}</span><button class="speak-btn" title="اسمع التعليق" data-speak="اسمع التعليق">🔊</button></span>
       </div></div>`).join('') || '<p class="note">ما كاين حتى تعليق، كوني الأولى 💬</p>';
     box.insertAdjacentHTML('beforeend', `
       <div class="reel-comment-add">
         <input type="text" maxlength="500" placeholder="كتب تعليق..." id="vcomment-input-${vid}">
-        <button class="btn primary small" id="vcomment-send-${vid}">صيفط</button>
+        <button class="btn primary small icon-only" id="vcomment-send-${vid}" aria-label="صيفط" title="صيفط" data-speak="صيفط">➤</button>
       </div>`);
     box.classList.remove('hidden');
     guideSpeak('التعليقات', true);
