@@ -131,6 +131,15 @@ CREATE TABLE IF NOT EXISTS poll_votes(post_id TEXT NOT NULL,user_id TEXT NOT NUL
     message_id TEXT NOT NULL, user_id TEXT NOT NULL,
     delivered_at INTEGER, read_at INTEGER,
     PRIMARY KEY(message_id, user_id))`);
+  // اختيارات الرسالة بالضغط المطول v29: حذف لديّ، تثبيت، تعديل
+  for (const t of ['messages','group_messages','private_messages','assistant_messages'])
+    addCol(t,'edited_at','INTEGER');
+  db.exec(`CREATE TABLE IF NOT EXISTS message_hidden(
+    user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id));
+  CREATE TABLE IF NOT EXISTS pinned_messages(
+    user_id TEXT NOT NULL, kind TEXT NOT NULL, message_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL, PRIMARY KEY(user_id,kind,message_id))`);
   if (groupReceiptsNew) db.exec(`INSERT OR IGNORE INTO group_message_receipts
     (message_id,user_id,delivered_at,read_at)
     SELECT gm.id, gmb.user_id, gm.created_at, gm.created_at
@@ -151,7 +160,10 @@ const safeEqHex = (a, b) => {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 };
 const normPrivateCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const privateMsgOut = (m) => ({ id: m.id, sender: m.sender, type: m.type || 'text',
+const isPinnedMsg = (userId, kind, mid) => !!userId && !!db.prepare(
+  'SELECT 1 FROM pinned_messages WHERE user_id=? AND kind=? AND message_id=?').get(userId, kind, mid);
+const privateMsgOut = (m, viewerId) => ({ id: m.id, sender: m.sender, type: m.type || 'text',
+  editedAt: m.edited_at || null, pinned: isPinnedMsg(viewerId, 'private', m.id),
   text: m.text, duration: m.duration ?? null, createdAt: m.created_at,
   deliveredAt: m.delivered_at || m.created_at, readAt: m.read_at || null,
   status: (m.read_at || (m.sender === 'wafaa' && m.answered)) ? 'read' : 'delivered',
@@ -213,6 +225,7 @@ const ASSISTANTS = {
 const assistantMsgOut = (m, forAdmin = false) => ({ id: m.id, assistantId: m.assistant_id,
   ...(forAdmin ? { userId: m.user_id, userName: (getUser(m.user_id) || {}).name || '' } : {}),
   sender: m.sender, type: m.type || 'text', text: m.text, duration: m.duration ?? null,
+  editedAt: m.edited_at || null, pinned: isPinnedMsg(m.user_id, 'assistant', m.id),
   createdAt: m.created_at,
   deliveredAt: m.delivered_at || m.created_at, readAt: m.read_at || null,
   status: (m.read_at || (m.sender === 'user' && m.answered)) ? 'read' : 'delivered',
@@ -338,7 +351,8 @@ function ensureGroupReceipts(m) {
   for (const uid of groupMembers(m.group_id))
     if (uid !== m.from_id) ins.run(m.id, uid, isOnline(uid) ? now() : null);
 }
-const groupMsgOut = (m) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
+const groupMsgOut = (m, viewerId) => ({ id: m.id, groupId: m.group_id, fromId: m.from_id,
+  editedAt: m.edited_at || null, pinned: isPinnedMsg(viewerId, 'group', m.id),
   from: pub(getUser(m.from_id)), type: m.type, text: m.text, duration: m.duration,
   createdAt: m.created_at, ...groupReceipts(m),
   audioUrl: m.type === 'voice' ? `/api/groups/audio/${m.id}` : null,
@@ -481,11 +495,13 @@ function badgeCounts(me) {
   const seen = badgeSeen(me);
   const since = (page) => Number(seen[page]) || 0;
   const directUnread = db.prepare(`SELECT COUNT(*) AS n FROM messages
-    WHERE to_id=? AND read_at IS NULL AND type!='deleted'`).get(me.id).n;
+    WHERE to_id=? AND read_at IS NULL AND type!='deleted' AND id NOT IN
+      (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='chat')`).get(me.id, me.id).n;
   const groupUnread = db.prepare(`SELECT COUNT(*) AS n FROM group_messages gm
     JOIN group_members gmb ON gmb.group_id=gm.group_id AND gmb.user_id=?
     LEFT JOIN group_message_receipts r ON r.message_id=gm.id AND r.user_id=?
-    WHERE gm.from_id!=? AND gm.type!='deleted' AND (r.read_at IS NULL)`).get(me.id, me.id, me.id).n;
+    WHERE gm.from_id!=? AND gm.type!='deleted' AND (r.read_at IS NULL) AND gm.id NOT IN
+      (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='group')`).get(me.id, me.id, me.id, me.id).n;
   const incomingReq = db.prepare(`SELECT COUNT(*) AS n FROM friendships
     WHERE addressee_id=? AND status='pending'`).get(me.id).n;
   const notifUnread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0').get(me.id).n;
@@ -494,7 +510,8 @@ function badgeCounts(me) {
   const newVideos = (page) => db.prepare('SELECT * FROM videos WHERE created_at>? AND user_id!=?').all(since(page), me.id)
     .filter((v) => onPage(v.page, page, 'tiktok') && canSeeVideo(me, v)).length;
   const assistantUnread = db.prepare(`SELECT COUNT(*) AS n FROM assistant_messages
-    WHERE user_id=? AND sender='assistant' AND read_at IS NULL AND type!='deleted'`).get(me.id).n;
+    WHERE user_id=? AND sender='assistant' AND read_at IS NULL AND type!='deleted' AND id NOT IN
+      (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='assistant')`).get(me.id, me.id).n;
   return {
     whatsapp: directUnread + groupUnread + incomingReq,
     facebook: newPosts('facebook') + newVideos('facebook') + notifUnread,
@@ -591,6 +608,99 @@ function serveStatic(req, res, url) {
   res.end(fs.readFileSync(file));
 }
 
+
+// ---------- اختيارات الرسالة بالضغط المطول v29 ----------
+const DELETE_EVERYONE_MS = 48 * 3600e3; // بحال واتساب: الحذف لدى الجميع في يومين
+const EDIT_MS = 15 * 60e3; // تعديل الرسالة في ربع ساعة
+const MSG_TABLE = { chat:'messages', group:'group_messages',
+  private:'private_messages', assistant:'assistant_messages' };
+function msgAccess(kind, m, me) {
+  if (!m) return false;
+  if (kind === 'chat') return m.from_id === me.id || m.to_id === me.id;
+  if (kind === 'group') return isGroupMember(m.group_id, me.id);
+  if (kind === 'assistant') return m.user_id === me.id;
+  return true; // private: الجلسة بالكود السري تحققات قبل
+}
+const msgOwn = (kind, m, me) => kind === 'private' ? m.sender === 'wafaa'
+  : kind === 'assistant' ? m.sender === 'user' : m.from_id === me.id;
+function notifyMsgUpdated(kind, m, me) {
+  const fresh = db.prepare(`SELECT * FROM ${MSG_TABLE[kind]} WHERE id=?`).get(m.id);
+  if (kind === 'chat') {
+    const other = m.from_id === me.id ? m.to_id : m.from_id;
+    sendTo(other, { type:'message-updated', message: msgOut(fresh, other), from: pub(me) });
+  } else if (kind === 'group') {
+    for (const uid of groupMembers(m.group_id))
+      if (uid !== me.id) sendTo(uid, { type:'group-message-updated', groupId: m.group_id,
+        message: groupMsgOut(fresh, uid), from: pub(me) });
+  }
+  return fresh;
+}
+async function handleMsgAction(req, res, kind, mid, action, me) {
+  const table = MSG_TABLE[kind];
+  const m = db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(mid);
+  if (!msgAccess(kind, m, me)) return json(res, 404, { error: 'ما كاينش' });
+  if (action === 'delete-me') {
+    await readBody(req).catch(() => ({}));
+    db.prepare('INSERT OR IGNORE INTO message_hidden VALUES (?,?,?,?)').run(me.id, kind, mid, now());
+    return json(res, 200, { ok: true });
+  }
+  if (action === 'pin') {
+    await readBody(req).catch(() => ({}));
+    if (isPinnedMsg(me.id, kind, mid)) {
+      db.prepare('DELETE FROM pinned_messages WHERE user_id=? AND kind=? AND message_id=?')
+        .run(me.id, kind, mid);
+      return json(res, 200, { ok: true, pinned: false });
+    }
+    db.prepare('INSERT OR IGNORE INTO pinned_messages VALUES (?,?,?,?)').run(me.id, kind, mid, now());
+    return json(res, 200, { ok: true, pinned: true });
+  }
+  if (action === 'forward') {
+    const { toId } = await readBody(req);
+    if (m.type === 'deleted' || m.type === 'ring') return json(res, 400, { error: 'هاد الرسالة ما تتحولش' });
+    if (!areFriends(me.id, toId) || isBlocked(me.id, toId))
+      return json(res, 403, { error: 'خاصكم تكونو أصدقاء باش تحوّلي' });
+    const fwd = { id: id(), from_id: me.id, to_id: toId, type: m.type,
+      text: m.text || null, audio_file: m.audio_file || null, mime: m.mime || null,
+      duration: m.duration ?? null, created_at: now(), photo_file: m.photo_file || null };
+    insertMsg(fwd);
+    sendTo(toId, { type: m.type === 'voice' ? 'voice' : 'message',
+      message: msgOut(fwd, toId), from: pub(me) });
+    notify(toId, 'message', `رسالة محوّلة من ${me.name} ➡️`, fwd.id);
+    return json(res, 201, { ok: true, message: msgOut(fwd, me.id) });
+  }
+  if (!msgOwn(kind, m, me)) return json(res, 403, { error: 'غير رسالتك نتي اللي تقدري تبدليها' });
+  if (action === 'edit') {
+    const { text } = await readBody(req);
+    const clean = String(text || '').trim().slice(0, 2000);
+    if (m.type !== 'text') return json(res, 400, { error: 'غير الرسالة المكتوبة اللي كتعدل' });
+    if (!clean) return json(res, 400, { error: 'الرسالة خاوية' });
+    if (now() - m.created_at > EDIT_MS)
+      return json(res, 403, { error: 'فات وقت التعديل (ربع ساعة)' });
+    db.prepare(`UPDATE ${table} SET text=?, edited_at=? WHERE id=?`).run(clean, now(), mid);
+    const fresh = notifyMsgUpdated(kind, m, me);
+    return json(res, 200, { ok: true, editedAt: fresh.edited_at });
+  }
+  if (action === 'voice-change') {
+    const body = await readBody(req, 6 * 1024 * 1024);
+    if (m.type !== 'voice') return json(res, 400, { error: 'غير المقطع الصوتي اللي كيتبدل صوتو' });
+    const saved = saveAudioFile(kind, body.audioBase64, body.mime, body.duration);
+    if (saved.error) return json(res, 400, { error: saved.error });
+    const oldFile = m.audio_file;
+    db.prepare(`UPDATE ${table} SET audio_file=?, mime=?, duration=?, edited_at=? WHERE id=?`)
+      .run(saved.audio_file, saved.mime, saved.duration ?? m.duration, now(), mid);
+    // ما نمسحوش الملف القديم إلا ما بقى حتى رسالة أخرى كتستعملو (التحويل كيشارك الملف)
+    if (oldFile && oldFile !== saved.audio_file) {
+      const used = ['messages','group_messages','private_messages','assistant_messages']
+        .some((t) => db.prepare(`SELECT 1 FROM ${t} WHERE audio_file=?`).get(oldFile));
+      if (!used) try { fs.unlinkSync(path.join(DATA_DIR, 'audio', path.basename(oldFile))); } catch {}
+    }
+    const fresh = notifyMsgUpdated(kind, m, me);
+    return json(res, 200, { ok: true, editedAt: fresh.edited_at });
+  }
+  return json(res, 404, { error: 'ما كاينش' });
+}
+const MSG_ACTION_RE = '(delete-me|pin|forward|edit|voice-change)';
+
 async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api',...]
   const route = parts.slice(1).join('/');
@@ -623,7 +733,7 @@ async function handleApi(req, res, url) {
       if (route === 'admin/private/messages' && req.method === 'GET') {
         const rows = db.prepare(
           'SELECT * FROM private_messages ORDER BY created_at DESC LIMIT 50').all().reverse();
-        return json(res, 200, { messages: rows.map(privateMsgOut) });
+        return json(res, 200, { messages: rows.map((m) => privateMsgOut(m, me.id)) });
       }
       if (route === 'admin/private/reply' && req.method === 'POST') {
         const body = await readBody(req);
@@ -786,7 +896,9 @@ async function handleApi(req, res, url) {
       if (route === 'private/messages' && req.method === 'GET') {
         db.prepare("UPDATE private_messages SET read_at=COALESCE(read_at,?) WHERE sender='muse'").run(now());
         const rows = db.prepare(
-          'SELECT * FROM private_messages ORDER BY created_at ASC LIMIT 300').all();
+          `SELECT * FROM private_messages WHERE id NOT IN
+          (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='private')
+          ORDER BY created_at ASC LIMIT 300`).all(me.id);
         return json(res, 200, { messages: rows.map(privateMsgOut) });
       }
       if (route === 'private/messages' && req.method === 'POST') {
@@ -832,10 +944,14 @@ async function handleApi(req, res, url) {
         if (!m || m.type !== 'photo') return json(res, 404, { error: 'ما كاينش' });
         return servePhotoFile(res, m.photo_file, m.mime);
       }
+      const privAct = route.match(new RegExp('^private/messages/([\\w-]+)/' + MSG_ACTION_RE + '$'));
+      if (privAct && req.method === 'POST')
+        return handleMsgAction(req, res, 'private', privAct[1], privAct[2], me);
       const privDel = route.match(/^private\/messages\/([\w-]+)$/);
       if (privDel && req.method === 'DELETE') {
         const m = db.prepare('SELECT * FROM private_messages WHERE id=?').get(privDel[1]);
         if (!m || m.sender !== 'wafaa') return json(res, 404, { error: 'ما كاينش' });
+        if (now() - m.created_at > DELETE_EVERYONE_MS) return json(res, 403, { error: 'فات وقت الحذف لدى الجميع (يومين)، تقدري تحذفيها غير لديك' });
         db.prepare("UPDATE private_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
         return json(res, 200, { ok: true });
       }
@@ -859,10 +975,14 @@ async function handleApi(req, res, url) {
       if (!m || m.type !== 'photo' || m.user_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
       return servePhotoFile(res, m.photo_file, m.mime);
     }
+    const asstAct = route.match(new RegExp('^assistants/messages/([\\w-]+)/' + MSG_ACTION_RE + '$'));
+    if (asstAct && req.method === 'POST')
+      return handleMsgAction(req, res, 'assistant', asstAct[1], asstAct[2], me);
     const asstDel = route.match(/^assistants\/messages\/([\w-]+)$/);
     if (asstDel && req.method === 'DELETE') {
       const m = db.prepare('SELECT * FROM assistant_messages WHERE id=?').get(asstDel[1]);
       if (!m || m.user_id !== me.id || m.sender !== 'user') return json(res, 404, { error: 'ما كاينش' });
+      if (now() - m.created_at > DELETE_EVERYONE_MS) return json(res, 403, { error: 'فات وقت الحذف لدى الجميع (يومين)، تقدري تحذفيها غير لديك' });
       db.prepare("UPDATE assistant_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
       return json(res, 200, { ok: true });
     }
@@ -875,8 +995,10 @@ async function handleApi(req, res, url) {
         db.prepare(`UPDATE assistant_messages SET read_at=COALESCE(read_at,?)
           WHERE user_id=? AND assistant_id=? AND sender='assistant'`).run(now(), me.id, assistantId);
         const rows = db.prepare(`SELECT * FROM assistant_messages
-          WHERE user_id=? AND assistant_id=? ORDER BY created_at ASC LIMIT 300`)
-          .all(me.id, assistantId);
+          WHERE user_id=? AND assistant_id=? AND id NOT IN
+            (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='assistant')
+          ORDER BY created_at ASC LIMIT 300`)
+          .all(me.id, assistantId, me.id);
         return json(res, 200, { messages: rows.map((m) => assistantMsgOut(m)) });
       }
       if (pendingAssistantCount(me.id) >= 10)
@@ -1154,8 +1276,10 @@ async function handleApi(req, res, url) {
       sendTo(otherId, { type: 'read', userId: me.id, from: pub(me) });
       const rows = db.prepare(`SELECT * FROM messages WHERE
         ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))
-        AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at ASC LIMIT 300`)
-        .all(me.id, otherId, otherId, me.id, now());
+        AND (expires_at IS NULL OR expires_at>?)
+        AND id NOT IN (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='chat')
+        ORDER BY created_at ASC LIMIT 300`)
+        .all(me.id, otherId, otherId, me.id, now(), me.id);
       return json(res, 200, { messages: rows.map((m) => msgOut(m, me.id)) });
     }
 
@@ -1218,10 +1342,14 @@ async function handleApi(req, res, url) {
       }
       return servePhotoFile(res, m.photo_file, m.mime);
     }
+    const msgAct = route.match(new RegExp('^messages/([\\w-]+)/' + MSG_ACTION_RE + '$'));
+    if (msgAct && req.method === 'POST')
+      return handleMsgAction(req, res, 'chat', msgAct[1], msgAct[2], me);
     const msgDel = route.match(/^messages\/([\w-]+)$/);
     if (msgDel && req.method === 'DELETE') {
       const m = db.prepare('SELECT * FROM messages WHERE id=?').get(msgDel[1]);
       if (!m || m.from_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      if (now() - m.created_at > DELETE_EVERYONE_MS) return json(res, 403, { error: 'فات وقت الحذف لدى الجميع (يومين)، تقدري تحذفيها غير لديك' });
       db.prepare("UPDATE messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
       sendTo(m.to_id, { type: 'message-deleted', messageId: m.id, from: pub(me) });
       return json(res, 200, { ok: true });
@@ -1264,10 +1392,14 @@ async function handleApi(req, res, url) {
       if (m.type !== 'photo') return json(res, 404, { error: 'ما كاينش' });
       return servePhotoFile(res, m.photo_file, m.mime);
     }
+    const groupAct = route.match(new RegExp('^groups/messages/([\\w-]+)/' + MSG_ACTION_RE + '$'));
+    if (groupAct && req.method === 'POST')
+      return handleMsgAction(req, res, 'group', groupAct[1], groupAct[2], me);
     const groupMsgDel = route.match(/^groups\/messages\/([\w-]+)$/);
     if (groupMsgDel && req.method === 'DELETE') {
       const m = db.prepare('SELECT * FROM group_messages WHERE id=?').get(groupMsgDel[1]);
       if (!m || m.from_id !== me.id) return json(res, 404, { error: 'ما كاينش' });
+      if (now() - m.created_at > DELETE_EVERYONE_MS) return json(res, 403, { error: 'فات وقت الحذف لدى الجميع (يومين)، تقدري تحذفيها غير لديك' });
       db.prepare("UPDATE group_messages SET type='deleted', text='', audio_file=NULL, photo_file=NULL WHERE id=?").run(m.id);
       for (const uid of groupMembers(m.group_id))
         if (uid !== me.id) sendTo(uid, { type: 'group-message-deleted', groupId: m.group_id, messageId: m.id });
@@ -1289,8 +1421,10 @@ async function handleApi(req, res, url) {
           (SELECT id FROM group_messages WHERE group_id=?)`).run(now(), now(), me.id, gid);
         for (const uid of senders) sendTo(uid, { type: 'group-read', groupId: gid, userId: me.id });
         const rows = db.prepare(
-          'SELECT * FROM group_messages WHERE group_id=? ORDER BY created_at ASC LIMIT 300').all(gid);
-        return json(res, 200, { group: groupOut(g), messages: rows.map(groupMsgOut) });
+          `SELECT * FROM group_messages WHERE group_id=? AND id NOT IN
+          (SELECT message_id FROM message_hidden WHERE user_id=? AND kind='group')
+          ORDER BY created_at ASC LIMIT 300`).all(gid, me.id);
+        return json(res, 200, { group: groupOut(g), messages: rows.map((m) => groupMsgOut(m, me.id)) });
       }
       if (action === 'leave' && req.method === 'POST') {
         await readBody(req).catch(() => ({}));
@@ -1326,8 +1460,8 @@ async function handleApi(req, res, url) {
           m.mime, m.duration, m.created_at);
       ensureGroupReceipts(m);
       for (const uid of groupMembers(gid))
-        if (uid !== me.id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m), from: pub(me) });
-      return json(res, 201, { message: groupMsgOut(m) });
+        if (uid !== me.id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m, uid), from: pub(me) });
+      return json(res, 201, { message: groupMsgOut(m, me.id) });
     }
 
     // ---------- الفيديوهات 🎬 ----------
@@ -1824,6 +1958,7 @@ function msgOut(m, viewerId) {
   const showRead = !!m.read_at && (viewerId !== m.from_id || receiptsOn);
   const status = showRead ? 'read' : (m.delivered_at || m.read_at) ? 'delivered' : 'sent';
   return { id: m.id, fromId: m.from_id, toId: m.to_id, type: m.type, text: m.text,
+    editedAt: m.edited_at || null, pinned: isPinnedMsg(viewerId, 'chat', m.id),
     status, deliveredAt: m.delivered_at || null, readAt: showRead ? m.read_at : null,
     replyTo: m.reply_to || null, viewOnce: !!m.view_once, viewed: !!m.viewed_at,
     reactions: db.prepare('SELECT reaction,user_id AS userId FROM message_reactions WHERE message_id=?').all(m.id),
@@ -1901,7 +2036,7 @@ function deliverScheduled() {
         ensureGroupReceipts(m);
         const g = db.prepare('SELECT * FROM groups WHERE id=?').get(r.target_id);
         for (const uid of groupMembers(r.target_id))
-          if (uid !== r.user_id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m), from: pub(sender) });
+          if (uid !== r.user_id) sendTo(uid, { type: 'group-message', group: groupOut(g), message: groupMsgOut(m, uid), from: pub(sender) });
       } else if (r.target_type === 'assistant') {
         seedAssistantWelcome(r.user_id, r.target_id);
         insertAssistantMsg({ id: id(), user_id: r.user_id, assistant_id: r.target_id,

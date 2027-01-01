@@ -9,13 +9,13 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
-check('sw v28', sw.includes("const CACHE = 'wafaa-v28'"));
+check('sw v29', sw.includes("const CACHE = 'wafaa-v29'"));
 check('sw skipWaiting via message only', sw.includes("e.data.type === 'SKIP_WAITING'") && !/install[\s\S]{0,300}self\.skipWaiting\(\)/.test(sw.split('message')[0]));
 check('sw activate clears old caches + claim', sw.includes('caches.delete') && sw.includes('clients.claim()'));
 check('update button header+settings icon-only data-speak', html.includes('id="updateBtn"') && html.includes('id="updateBtnSettings"') && html.includes('data-speak="تحديث"'));
 check('whats-new button+panel', html.includes('id="whatsNewBtn"') && html.includes('id="whatsNewPanel"') && html.includes('id="appVersionNote"'));
 check('update banner كاين جديد', html.includes('id="updateBanner"') && html.includes('كاين جديد 🔄'));
-check('changelog v28 Darija', app.includes("APP_VERSION = 'wafaa-v28'") && app.includes('CHANGELOG') && app.includes('زر التحديث'));
+check('changelog v29 Darija', app.includes("APP_VERSION = 'wafaa-v29'") && app.includes('CHANGELOG') && app.includes('زر التحديث'));
 check('check flow: reg.update + waiting + server version compare', app.includes('swReg.update()') && app.includes('swReg.waiting') && app.includes("fetch('/sw.js?ts='"));
 check('apply flow: SKIP_WAITING + cache clear + reload', app.includes("postMessage({ type:'SKIP_WAITING' })") && app.includes('caches.delete') && app.includes('location.reload()'));
 check('auto banner on updatefound/installed', app.includes('updatefound') && app.includes('showUpdateBanner()'));
@@ -30,7 +30,7 @@ check('banner css', css.includes('.update-banner') && css.includes('.whats-new')
 
 // السيرفر كيقدم النسخة الجديدة وsw بلا كاش
 const swRes = await fetch(BASE + '/sw.js');
-check('live sw v28 + no-cache', swRes.status === 200 && (await swRes.text()).includes('wafaa-v28') && /no-cache/.test(swRes.headers.get('cache-control') || ''));
+check('live sw v29 + no-cache', swRes.status === 200 && (await swRes.text()).includes('wafaa-v29') && /no-cache/.test(swRes.headers.get('cache-control') || ''));
 const idx = await (await fetch(BASE + '/')).text();
 check('live index has update button', idx.includes('id="updateBtn"') && idx.includes('كاين جديد'));
 check('anon private 401', (await fetch(BASE + '/api/private/messages')).status === 401);

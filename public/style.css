@@ -398,3 +398,102 @@ body.guest [data-guest-hide]{display:none!important}
   border-radius:999px;background:#e53935;color:#fff;font-size:.72rem;font-weight:900;line-height:20px;
   text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:2;pointer-events:none}
 .tab-badge.hidden{display:none}
+
+/* v29: اختيارات الرسالة بالضغط المطول 👆 */
+.bubble{position:relative;-webkit-touch-callout:none}
+.msg-menu-btn{background:none;border:none;cursor:pointer;font-size:1.05em;font-weight:900;
+  padding:0 4px;opacity:.65;vertical-align:middle;color:inherit;line-height:1}
+.msg-menu-overlay{position:fixed;inset:0;z-index:90;background:rgba(20,5,12,.55);
+  display:flex;align-items:flex-end;justify-content:center}
+.msg-menu{background:var(--card);color:var(--ink);width:min(480px,100%);max-height:86vh;overflow-y:auto;
+  border-radius:24px 24px 0 0;padding:14px;display:grid;gap:6px;
+  box-shadow:0 -8px 32px rgba(0,0,0,.35);animation:msgMenuUp .18s ease-out}
+@keyframes msgMenuUp{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+.msg-menu-title{font-weight:900;font-size:1.1rem;text-align:center;padding:4px 0 8px}
+.msg-menu-opt{font:inherit;font-weight:800;text-align:right;background:var(--bg);color:var(--ink);
+  border:2px solid var(--primary-light);border-radius:16px;padding:14px 16px;cursor:pointer;font-size:1.05rem}
+.msg-menu-opt:active{background:var(--primary);color:#fff}
+.msg-menu-opt.danger{color:var(--danger);border-color:#f3c2c2}
+.msg-menu-opt.cancel{text-align:center;color:var(--muted)}
+
+/* v29: محادثة بملء الشاشة 📱 */
+body.chat-full{padding-bottom:0;overflow:hidden}
+body.chat-full .topbar,body.chat-full .page-pager,body.chat-full .bottomnav{display:none!important}
+body.chat-full main{max-width:none;margin:0;padding:0}
+body.chat-full #chatBox,body.chat-full #groupChatBox,body.chat-full #assistantChatBox,
+body.chat-full #tab-private .wa-chat{position:fixed;inset:0;z-index:50;margin:0;border-radius:0;
+  display:flex;flex-direction:column;background:var(--bg)}
+body.chat-full #tab-private .wa-chat{background:#f7e8e4}
+body.chat-full #messages,body.chat-full .wa-messages{flex:1;min-height:0;max-height:none;overflow-y:auto}
+body.chat-full .wa-note,body.chat-full .chat-search{display:none!important}
+body.chat-full #chatBox>.note,body.chat-full #chatBox>label.field{display:none!important}
+body.chat-full #chatBox .chat-head{flex:none;background:var(--primary-dark);color:#fff;
+  padding:8px 10px;flex-wrap:nowrap}
+body.chat-full #chatBox .chat-head h2{margin:0;font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-head-info{flex:1;min-width:0}
+.chat-head-info h2{margin:0}
+#chatPresenceHead{display:none;margin:0;font-size:.82rem;opacity:.92}
+body.chat-full #chatPresenceHead{display:block;color:#fff}
+body.chat-full #chatPresence{display:none!important}
+body.chat-full #chatBox .composer{flex:none;padding:8px;margin:0;background:var(--bg)}
+body.chat-full #chatTalkBtn{flex:none;margin:0 8px 10px;width:calc(100% - 16px)}
+body.chat-full .wa-head{flex:none}
+body.chat-full .wa-composer{flex:none;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+body.chat-full .sticker-panel{flex:none;max-height:32vh;overflow-y:auto}
+body.chat-full .schedule-row{flex:none}
+
+/* v29: ثيمات الألوان 🎨 (المختار كيغلب ألوان الصفحات) */
+body.color-theme-gold{--bg:#fff6d9;--card:#fffdf4;--ink:#4a3200;--muted:#8a6d2f;--primary:#b8860b;--primary-dark:#8a5a00;--primary-light:#ffe9a8}
+body.color-theme-gold .topbar,body.color-theme-gold .wa-head{background:linear-gradient(135deg,#f6d365,#b8860b,#8a5a00);color:#3d2a00}
+body.color-theme-silver{--bg:#eceff1;--card:#ffffff;--ink:#263238;--muted:#607d8b;--primary:#78909c;--primary-dark:#455a64;--primary-light:#cfd8dc}
+body.color-theme-silver .topbar,body.color-theme-silver .wa-head{background:linear-gradient(135deg,#eceff1,#b0bec5,#78909c);color:#263238}
+body.color-theme-rainbow{--bg:#fdf4ff;--card:#ffffff;--ink:#33124d;--muted:#7a5a96;--primary:#8e24aa;--primary-dark:#5e35b1;--primary-light:#f3d9ff}
+body.color-theme-rainbow{background:linear-gradient(160deg,#ffe3ec,#fff3d6,#e2f7e1,#dff1ff,#efe3ff) fixed}
+body.color-theme-rainbow .topbar,body.color-theme-rainbow .wa-head{background:linear-gradient(90deg,#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#8e24aa);color:#fff}
+body.color-theme-pink{--bg:#fff0f6;--card:#ffffff;--ink:#4a1030;--muted:#8a5a72;--primary:#c2185b;--primary-dark:#8e0e4a;--primary-light:#ffd6e8}
+body.color-theme-red{--bg:#fff1f1;--card:#ffffff;--ink:#4d0d0d;--muted:#966060;--primary:#c62828;--primary-dark:#8e1414;--primary-light:#ffcdd2}
+body.color-theme-blue{--bg:#e8f2ff;--card:#ffffff;--ink:#0d2b52;--muted:#55708f;--primary:#1565c0;--primary-dark:#0d47a1;--primary-light:#bbdefb}
+body.color-theme-green{--bg:#e9f7ee;--card:#ffffff;--ink:#0f3d24;--muted:#527a63;--primary:#2e7d32;--primary-dark:#1b5e20;--primary-light:#c8e6c9}
+body.color-theme-purple{--bg:#f3efff;--card:#ffffff;--ink:#2c1454;--muted:#6d5a99;--primary:#6a1b9a;--primary-dark:#4a148c;--primary-light:#e1bee7}
+body.color-theme-night{--bg:#12060d;--card:#241019;--ink:#ffe9f3;--muted:#c9a3ba;--primary:#e91e63;--primary-dark:#880e4f;--primary-light:#4a2540}
+body.night.color-theme-gold,body.night.color-theme-silver,body.night.color-theme-rainbow,
+body.night.color-theme-pink,body.night.color-theme-red,body.night.color-theme-blue,
+body.night.color-theme-green,body.night.color-theme-purple{--bg:#141114;--card:#211b20;--ink:#f5ecef;--muted:#bfa9b2}
+.theme-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0 4px}
+.theme-swatches button{font:inherit;font-weight:800;display:flex;align-items:center;gap:8px;
+  background:var(--card);color:var(--ink);border:2px solid var(--primary-light);
+  border-radius:16px;padding:10px;cursor:pointer;text-align:right}
+.theme-swatches button.active{border-color:var(--primary);outline:2px solid var(--primary)}
+.swatch{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.15)}
+.sw-pages{background:conic-gradient(#25d366,#1877f2,#000,#d62976,#ff0000,#fbbc05,#25d366)}
+.sw-gold{background:linear-gradient(135deg,#ffe9a8,#f6d365,#b8860b)}
+.sw-silver{background:linear-gradient(135deg,#ffffff,#cfd8dc,#78909c)}
+.sw-rainbow{background:linear-gradient(90deg,#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#8e24aa)}
+.sw-pink{background:linear-gradient(135deg,#ffd6e8,#c2185b)}
+.sw-red{background:linear-gradient(135deg,#ffcdd2,#c62828)}
+.sw-blue{background:linear-gradient(135deg,#bbdefb,#1565c0)}
+.sw-green{background:linear-gradient(135deg,#c8e6c9,#2e7d32)}
+.sw-purple{background:linear-gradient(135deg,#e1bee7,#6a1b9a)}
+.sw-night{background:linear-gradient(135deg,#4a2540,#12060d)}
+
+/* v29: التخصيص 🎨 خطوط وألوان وخلفيات */
+body.fontfam-cairo{font-family:Cairo,system-ui,"Segoe UI",Tahoma,Arial,sans-serif}
+body.fontfam-tajawal{font-family:Tajawal,system-ui,"Segoe UI",Tahoma,Arial,sans-serif}
+body.fontfam-almarai{font-family:Almarai,system-ui,"Segoe UI",Tahoma,Arial,sans-serif}
+body.fontfam-amiri{font-family:Amiri,"Traditional Arabic",serif}
+body.fontfam-naskh{font-family:"Noto Naskh Arabic","Traditional Arabic",serif}
+body.fontfam-tahoma{font-family:Tahoma,"Segoe UI",Arial,sans-serif}
+body.fontcolor-black{--ink:#111111} body.fontcolor-darkred{--ink:#7f1414}
+body.fontcolor-pink{--ink:#a4135c} body.fontcolor-purple{--ink:#4a148c}
+body.fontcolor-blue{--ink:#0d47a1} body.fontcolor-green{--ink:#1b5e20}
+body.fontcolor-gold{--ink:#7a5200} body.fontcolor-white{--ink:#ffffff}
+body.appbg-gold{background:linear-gradient(160deg,#fff8dc,#ffe9a8,#f6d365) fixed}
+body.appbg-silver{background:linear-gradient(160deg,#ffffff,#eceff1,#b0bec5) fixed}
+body.appbg-rainbow{background:linear-gradient(160deg,#ffe3ec,#fff3d6,#e2f7e1,#dff1ff,#efe3ff) fixed}
+body.appbg-pink{background:linear-gradient(160deg,#fff0f6,#ffd6e8,#ffb3d1) fixed}
+body.appbg-blue{background:linear-gradient(160deg,#e8f2ff,#bbdefb,#90caf9) fixed}
+body.appbg-green{background:linear-gradient(160deg,#e9f7ee,#c8e6c9,#a5d6a7) fixed}
+body.appbg-purple{background:linear-gradient(160deg,#f3efff,#e1bee7,#ce93d8) fixed}
+body.appbg-beige{background:linear-gradient(160deg,#fdf6ec,#f3e5d8,#e0c9a6) fixed}
+body.appbg-night{background:linear-gradient(160deg,#241019,#12060d,#000000) fixed}
+.font-preview{font-size:1.05rem;text-align:center}

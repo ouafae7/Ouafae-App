@@ -8,6 +8,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;700;900&family=Noto+Naskh+Arabic:wght@400;700&family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -237,7 +239,8 @@
       </div>
       <div id="chatBox" class="card hidden">
         <div class="chat-head">
-          <h2 id="chatTitle"></h2>
+          <button id="chatBackBtn" class="btn small icon-only" title="رجوع" aria-label="رجوع" data-speak="رجوع">➜</button>
+          <div class="chat-head-info"><h2 id="chatTitle"></h2><p id="chatPresenceHead" class="note presence-line"></p></div>
           <button id="chatPinBtn" class="btn small" title="ثبت المحادثة" data-speak="ثبت المحادثة">📌</button>
           <button id="chatRingBtn" class="btn primary icon-only" aria-label="صوني" title="صوني" data-speak="صوني">📞</button>
           <button id="chatCallBtn" class="btn small icon-only" title="مكالمة صوتية" aria-label="مكالمة صوتية" data-speak="مكالمة صوتية">🎙️</button>
@@ -535,6 +538,28 @@
           <input type="checkbox" id="setNight">
         </label>
 
+        <h3 class="icon-only-title" aria-label="التخصيص" title="التخصيص 🎨" data-speak="التخصيص">🎨</h3>
+        <label class="field">نوع الخط ✍️
+          <select id="setFontFamily">
+            <option value="default" selected>العادة</option>
+            <option value="cairo">القاهرة (Cairo)</option>
+            <option value="tajawal">تجول (Tajawal)</option>
+            <option value="almarai">المراعي (Almarai)</option>
+            <option value="amiri">أميري كلاسيكي (Amiri)</option>
+            <option value="naskh">نسخ (Noto Naskh)</option>
+            <option value="tahoma">Tahoma واضح</option>
+          </select>
+        </label>
+        <div class="theme-swatches font-swatches" role="group" aria-label="أنواع الخط">
+          <button data-font-family="default" data-speak="خط العادة" title="العادة">العادة</button>
+          <button data-font-family="cairo" data-speak="خط القاهرة" title="Cairo" style="font-family:Cairo,sans-serif">القاهرة</button>
+          <button data-font-family="tajawal" data-speak="خط تجول" title="Tajawal" style="font-family:Tajawal,sans-serif">تجول</button>
+          <button data-font-family="almarai" data-speak="خط المراعي" title="Almarai" style="font-family:Almarai,sans-serif">المراعي</button>
+          <button data-font-family="amiri" data-speak="خط أميري" title="Amiri" style="font-family:Amiri,serif">أميري</button>
+          <button data-font-family="naskh" data-speak="خط النسخ" title="Noto Naskh" style="font-family:'Noto Naskh Arabic',serif">نسخ</button>
+          <button data-font-family="tahoma" data-speak="خط تاهوما" title="Tahoma" style="font-family:Tahoma,sans-serif">Tahoma</button>
+        </div>
+        <p class="note font-preview">مثال: مرحبا بيك وفاء 🌸 هادا هو شكل الخط ديالك</p>
         <label class="field">حجم الخط
           <select id="setFontSize">
             <option value="small" selected>صغير</option>
@@ -546,15 +571,82 @@
         <label class="switch-row">الخط العريض
           <input type="checkbox" id="setBold" checked>
         </label>
-        <label class="field">لون التطبيق
+        <label class="field">لون التطبيق 🎨
           <select id="setTheme">
-            <option value="pink" selected>وردي فاتح وغامق</option>
-            <option value="purple">بنفسجي</option>
-            <option value="blue">أزرق</option>
-            <option value="green">أخضر</option>
-            <option value="dark">ليلي غامق</option>
+            <option value="pages" selected>ألوان الصفحات (كل صفحة بلونها)</option>
+            <option value="gold">ذهبي ✨</option>
+            <option value="silver">فضي 🩶</option>
+            <option value="rainbow">ألوان مختلطة 🌈</option>
+            <option value="pink">وردي 🌸</option>
+            <option value="red">أحمر ❤️</option>
+            <option value="blue">أزرق 💙</option>
+            <option value="green">أخضر 💚</option>
+            <option value="purple">بنفسجي 💜</option>
+            <option value="night">ليلي 🌙</option>
           </select>
         </label>
+        <div class="theme-swatches" role="group" aria-label="ثيمات الألوان">
+          <button data-color-theme="pages" data-speak="ألوان الصفحات" title="ألوان الصفحات"><span class="swatch sw-pages"></span>الصفحات</button>
+          <button data-color-theme="gold" data-speak="ذهبي" title="ذهبي ✨"><span class="swatch sw-gold"></span>ذهبي ✨</button>
+          <button data-color-theme="silver" data-speak="فضي" title="فضي 🩶"><span class="swatch sw-silver"></span>فضي 🩶</button>
+          <button data-color-theme="rainbow" data-speak="ألوان مختلطة" title="ألوان مختلطة 🌈"><span class="swatch sw-rainbow"></span>مختلطة 🌈</button>
+          <button data-color-theme="pink" data-speak="وردي" title="وردي 🌸"><span class="swatch sw-pink"></span>وردي 🌸</button>
+          <button data-color-theme="red" data-speak="أحمر" title="أحمر ❤️"><span class="swatch sw-red"></span>أحمر ❤️</button>
+          <button data-color-theme="blue" data-speak="أزرق" title="أزرق 💙"><span class="swatch sw-blue"></span>أزرق 💙</button>
+          <button data-color-theme="green" data-speak="أخضر" title="أخضر 💚"><span class="swatch sw-green"></span>أخضر 💚</button>
+          <button data-color-theme="purple" data-speak="بنفسجي" title="بنفسجي 💜"><span class="swatch sw-purple"></span>بنفسجي 💜</button>
+          <button data-color-theme="night" data-speak="ليلي" title="ليلي 🌙"><span class="swatch sw-night"></span>ليلي 🌙</button>
+        </div>
+        <label class="field">لون الخط 🖊️
+          <select id="setFontColor">
+            <option value="default" selected>العادة (حسب الثيم)</option>
+            <option value="black">أسود ⚫</option>
+            <option value="darkred">أحمر غامق ❤️</option>
+            <option value="pink">وردي 🌸</option>
+            <option value="purple">بنفسجي 💜</option>
+            <option value="blue">أزرق 💙</option>
+            <option value="green">أخضر 💚</option>
+            <option value="gold">ذهبي غامق ✨</option>
+            <option value="white">أبيض ⚪ (مع خلفية غامقة)</option>
+          </select>
+        </label>
+        <div class="theme-swatches" role="group" aria-label="ألوان الخط">
+          <button data-font-color="default" data-speak="لون الخط العادة" title="العادة"><span class="swatch sw-pages"></span>العادة</button>
+          <button data-font-color="black" data-speak="خط أسود" title="أسود"><span class="swatch" style="background:#111"></span>أسود</button>
+          <button data-font-color="darkred" data-speak="خط أحمر غامق" title="أحمر غامق"><span class="swatch sw-red"></span>أحمر</button>
+          <button data-font-color="pink" data-speak="خط وردي" title="وردي"><span class="swatch sw-pink"></span>وردي</button>
+          <button data-font-color="purple" data-speak="خط بنفسجي" title="بنفسجي"><span class="swatch sw-purple"></span>بنفسجي</button>
+          <button data-font-color="blue" data-speak="خط أزرق" title="أزرق"><span class="swatch sw-blue"></span>أزرق</button>
+          <button data-font-color="green" data-speak="خط أخضر" title="أخضر"><span class="swatch sw-green"></span>أخضر</button>
+          <button data-font-color="gold" data-speak="خط ذهبي" title="ذهبي"><span class="swatch sw-gold"></span>ذهبي</button>
+          <button data-font-color="white" data-speak="خط أبيض" title="أبيض"><span class="swatch" style="background:#fff"></span>أبيض</button>
+        </div>
+        <label class="field">خلفية التطبيق 🖼️
+          <select id="setAppBg">
+            <option value="default" selected>العادة (حسب الثيم)</option>
+            <option value="gold">ذهبية ✨</option>
+            <option value="silver">فضية 🩶</option>
+            <option value="rainbow">ألوان مختلطة 🌈</option>
+            <option value="pink">وردية 🌸</option>
+            <option value="blue">زرقاء 💙</option>
+            <option value="green">خضراء 💚</option>
+            <option value="purple">بنفسجية 💜</option>
+            <option value="beige">بيج دافئ ☕</option>
+            <option value="night">ليلية 🌙</option>
+          </select>
+        </label>
+        <div class="theme-swatches" role="group" aria-label="خلفيات التطبيق">
+          <button data-app-bg="default" data-speak="خلفية العادة" title="العادة"><span class="swatch sw-pages"></span>العادة</button>
+          <button data-app-bg="gold" data-speak="خلفية ذهبية" title="ذهبية ✨"><span class="swatch sw-gold"></span>ذهبية ✨</button>
+          <button data-app-bg="silver" data-speak="خلفية فضية" title="فضية 🩶"><span class="swatch sw-silver"></span>فضية 🩶</button>
+          <button data-app-bg="rainbow" data-speak="خلفية مختلطة" title="مختلطة 🌈"><span class="swatch sw-rainbow"></span>مختلطة 🌈</button>
+          <button data-app-bg="pink" data-speak="خلفية وردية" title="وردية"><span class="swatch sw-pink"></span>وردية</button>
+          <button data-app-bg="blue" data-speak="خلفية زرقاء" title="زرقاء"><span class="swatch sw-blue"></span>زرقاء</button>
+          <button data-app-bg="green" data-speak="خلفية خضراء" title="خضراء"><span class="swatch sw-green"></span>خضراء</button>
+          <button data-app-bg="purple" data-speak="خلفية بنفسجية" title="بنفسجية"><span class="swatch sw-purple"></span>بنفسجية</button>
+          <button data-app-bg="beige" data-speak="خلفية بيج" title="بيج"><span class="swatch" style="background:linear-gradient(135deg,#f7ead7,#d9b98a)"></span>بيج ☕</button>
+          <button data-app-bg="night" data-speak="خلفية ليلية" title="ليلية"><span class="swatch sw-night"></span>ليلية 🌙</button>
+        </div>
         <label class="field">نغمة الرنين
           <select id="setRingtone">
             <option value="classic" selected>كلاسيكية</option>
