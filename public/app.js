@@ -133,13 +133,15 @@ function findFriend(uid) { return state.friends.find((f) => f.user.id === uid)?.
 
 // ---------- tabs ----------
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', assistants:'المساعدون', videos:'الفيديوهات', platforms:'المنصات: جوجل، تيك توك، فيسبوك، إنستغرام', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
+let currentPlatform = 'google';
+const TAB_NAMES = { home:'الرئيسية', chat:'المحادثات', assistants:'المساعدون', videos:'الفيديوهات', platforms:'المنصات: جوجل، يوتيوب، تيك توك، فيسبوك، إنستغرام', code:'الكود', settings:'الإعدادات', private:'محادثتك الخاصة' };
 function showTab(name, silent = false) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
   $('#tab-' + name).classList.remove('hidden');
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   if (!silent && TAB_NAMES[name]) guideSpeak(TAB_NAMES[name], true);
   if (name === 'videos') loadVideos();
+  if (name === 'platforms') showPlatform(currentPlatform || 'google', true);
 }
 
 // ---------- chat ----------
@@ -1339,25 +1341,47 @@ function openPlatformSearch(key, kind) {
 }
 document.querySelectorAll('[data-platform-search]').forEach((b) => b.addEventListener('click', () => openPlatformSearch(b.dataset.platformSearch)));
 document.querySelectorAll('[data-google-kind]').forEach((b) => b.addEventListener('click', () => openPlatformSearch('google', b.dataset.googleKind)));
-['google','tiktok','facebook','instagram'].forEach((key) => {
+['google','youtube','tiktok','facebook','instagram'].forEach((key) => {
   const input = $('#platformSearch-' + key);
   if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') openPlatformSearch(key); });
 });
 document.querySelectorAll('[data-platform-videos]').forEach((b) => b.addEventListener('click', () => {
-  const plat = window.PLATFORMS[b.dataset.platformVideos];
-  guideSpeak(`${plat.name}: الفيديوهات`, true);
+  guideSpeak('الفيديوهات', true);
   showTab('videos', true);
 }));
+async function loadPlatformVideos(key) {
+  const area = $('#platformVideos-' + key);
+  if (!area) return;
+  try {
+    const { videos } = await api('/api/videos');
+    area.innerHTML = videos.length ? videos.slice(0, 10).map((v) => `
+      <article class="reel">
+        <video src="${v.fileUrl}?token=${encodeURIComponent(token)}" loop muted playsinline preload="metadata"></video>
+        <div class="reel-info"><b>${esc(v.user.name)}</b>
+        ${v.caption ? `<p class="bubble" style="max-width:100%"><span class="msg-text">${esc(v.caption)}</span><button class="speak-btn" title="اسمع العنوان">🔊</button></p>` : ''}
+        <p class="note">❤️ ${v.likes} · 💬 ${v.comments} — اضغطي على الفيديو باش يخدم الصوت</p></div>
+      </article>`).join('')
+      : '<p class="note">ما كاين حتى فيديو في التطبيق دابا. نشري أول فيديو من خانة الفيديوهات 🎬</p>';
+    area.querySelectorAll('video').forEach((vid) => vid.addEventListener('click', () => {
+      if (vid.muted) { vid.muted = false; vid.play().catch(() => {}); }
+      else if (vid.paused) vid.play().catch(() => {}); else vid.pause();
+    }));
+  } catch (e) { area.innerHTML = '<p class="note">ما قدرناش نجيبو الفيديوهات دابا.</p>'; }
+}
+function showPlatform(key, silent = false) {
+  currentPlatform = key;
+  document.querySelectorAll('.platform-screen').forEach((el) => el.classList.toggle('hidden', el.id !== 'platform-' + key));
+  document.querySelectorAll('[data-platform-tab]').forEach((b) => b.classList.toggle('active', b.dataset.platformTab === key));
+  const plat = window.PLATFORMS[key];
+  if (!silent && plat) guideSpeak(key === 'google' ? 'خانة جوجل: البحث' : `خانة ${plat.name}: الفيديوهات`, true);
+  if (key !== 'google') loadPlatformVideos(key);
+}
+document.querySelectorAll('[data-platform-tab]').forEach((b) => b.addEventListener('click', () => showPlatform(b.dataset.platformTab)));
 document.querySelectorAll('[data-platform-tile]').forEach((b) => b.addEventListener('click', () => {
   const key = b.dataset.platformTile;
-  const plat = window.PLATFORMS[key];
-  if (key === 'instagram') { guideSpeak('إنستغرام: الفيديوهات', true); showTab('videos', true); return; }
   showTab('platforms', true);
-  guideSpeak(key === 'google' ? 'جوجل: خانة البحث' : plat.name, true);
-  const cardEl = $('#platform-' + key);
-  if (cardEl) cardEl.scrollIntoView({ behavior:'smooth', block:'start' });
-  const input = $('#platformSearch-' + key);
-  if (input) setTimeout(() => input.focus(), 350);
+  showPlatform(key);
+  if (key === 'google') { const input = $('#platformSearch-google'); if (input) setTimeout(() => input.focus(), 350); }
 }));
 
 // ---------- الفيديوهات 🎬 (ريلز) ----------

@@ -235,3 +235,11 @@ body.night .wa-status{background:#3d151c;color:#ffb3ba}
 .platform-label{display:inline-flex;align-items:center;gap:6px;font-size:1rem}
 .platform-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .platform-actions a{text-decoration:none;display:inline-block}
+.platform-tiles{grid-template-columns:repeat(5,1fr)}
+.platform-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.platform-tabs button{flex:none;font:inherit;font-weight:900;border:2px solid var(--primary-light);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 16px;cursor:pointer}
+.platform-tabs button.active{background:#c62828;border-color:#c62828;color:#fff}
+.platform-screen{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:14px;border:2px solid rgba(198,40,40,.35)}
+.platform-head{border-radius:14px;margin:-14px -14px 12px}
+.platform-video-area{display:grid;gap:12px;margin-top:10px}
+.platform-video-area .reel video{max-height:50vh}

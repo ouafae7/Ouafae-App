@@ -9,6 +9,11 @@
       videos: (q) => 'https://www.google.com/search?tbm=vid&q=' + enc(q),
       news: (q) => 'https://www.google.com/search?tbm=nws&q=' + enc(q),
     },
+    youtube: {
+      name: 'يوتيوب', icon: '▶️',
+      search: (q) => 'https://www.youtube.com/results?search_query=' + enc(q),
+      open: () => 'https://www.youtube.com/',
+    },
     tiktok: {
       name: 'تيك توك', icon: '🎵',
       search: (q) => 'https://www.tiktok.com/search?q=' + enc(q),
